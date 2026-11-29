@@ -1,0 +1,42 @@
+# ON Apps Module
+# Application suite and reference applications
+
+option(BUILD_ON_STUDIO "Build ON Studio application" OFF)
+option(BUILD_ON_MOBILE "Build ON Mobile application" OFF)
+option(BUILD_ON_MONITOR "Build ON Monitor application" OFF)
+option(BUILD_ON_ROUTER "Build ON Router application" OFF)
+option(BUILD_ON_RECORDER "Build ON Recorder application" OFF)
+option(BUILD_ON_CONTROL "Build ON Control application" OFF)
+option(BUILD_ON_DIAGNOSTICS "Build ON Diagnostics application" OFF)
+
+if(ON_HEVC_STREAM)
+    add_subdirectory(hevc_stream)
+endif()
+
+if(BUILD_ON_STUDIO AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/studio/CMakeLists.txt")
+    add_subdirectory(studio)
+endif()
+
+if(BUILD_ON_MOBILE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/mobile/CMakeLists.txt")
+    add_subdirectory(mobile)
+endif()
+
+if(BUILD_ON_MONITOR AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/monitor/CMakeLists.txt")
+    add_subdirectory(monitor)
+endif()
+
+if(BUILD_ON_ROUTER AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/router/CMakeLists.txt")
+    add_subdirectory(router)
+endif()
+
+if(BUILD_ON_RECORDER AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/recorder/CMakeLists.txt")
+    add_subdirectory(recorder)
+endif()
+
+if(BUILD_ON_CONTROL AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/control/CMakeLists.txt")
+    add_subdirectory(control)
+endif()
+
+if(BUILD_ON_DIAGNOSTICS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/diagnostics/CMakeLists.txt")
+    add_subdirectory(diagnostics)
+endif()

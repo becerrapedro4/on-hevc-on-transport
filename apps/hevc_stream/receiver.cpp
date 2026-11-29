@@ -1,0 +1,646 @@
+// ============================================================================
+// ON HEVC Receiver
+// ============================================================================
+// Receives ON DATA packets, reassembles complete HEVC access units (with
+// expiry of incomplete frames), decodes them with FFmpeg and renders the
+// resulting I420 frames (SDL2 window when available, otherwise headless with
+// optional PPM snapshots / raw I420 recording).
+// ============================================================================
+
+#include "hevc_codec.h"
+#include "metrics.h"
+#include "on_udp.h"
+
+#include <atomic>
+#include <chrono>
+#include <csignal>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#ifdef ON_HAVE_SDL2
+#include <SDL2/SDL.h>
+#endif
+
+namespace {
+
+std::atomic<bool> g_stop{false};
+
+void handle_signal(int) { g_stop = true; }
+
+struct Options {
+    int port = 5000;
+    int stream_id = 0;  // 0 = accept any stream
+    int frame_timeout_ms = 100;
+    int stats_ms = 1000;
+    int duration_s = 0;
+    std::string snapshots_dir;
+    int snapshot_every = 60;
+    int snapshot_limit = 6;
+    std::string record_file;
+    std::string save_hevc;  // dump the access units exactly as received over ON
+    bool window = true;
+};
+
+void print_usage(const char* argv0) {
+    std::printf(
+        "ON HEVC Receiver\n"
+        "Usage: %s [options]\n"
+        "  --port <n>             UDP port to listen on (default 5000)\n"
+        "  --stream-id <n>        only accept this ON stream id (0 = any)\n"
+        "  --frame-timeout <ms>   drop incomplete frames after this age (default 100)\n"
+        "  --stats-ms <n>         statistics interval (default 1000)\n"
+        "  --duration <s>         stop after s seconds (0 = unlimited)\n"
+        "  --snapshots <dir>      write decoded PPM frames into dir\n"
+        "  --snapshot-every <n>   save one snapshot every n decoded frames (default 60)\n"
+        "  --snapshot-limit <n>   maximum number of snapshots (default 6)\n"
+        "  --record <file>        append decoded I420 frames to file\n"
+        "  --save-hevc <file>     write the HEVC access units received over ON\n"
+        "  --no-window            do not open a video window\n"
+        "  --help                 show this help\n",
+        argv0);
+}
+
+bool parse_args(int argc, char** argv, Options& opt) {
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        auto next = [&](const char* name) -> const char* {
+            if (i + 1 >= argc) {
+                std::fprintf(stderr, "missing value for %s\n", name);
+                return nullptr;
+            }
+            return argv[++i];
+        };
+        if (arg == "--help" || arg == "-h") {
+            print_usage(argv[0]);
+            std::exit(0);
+        } else if (arg == "--port") {
+            const char* v = next("--port"); if (!v) return false; opt.port = std::atoi(v);
+        } else if (arg == "--stream-id") {
+            const char* v = next("--stream-id"); if (!v) return false; opt.stream_id = std::atoi(v);
+        } else if (arg == "--frame-timeout") {
+            const char* v = next("--frame-timeout"); if (!v) return false; opt.frame_timeout_ms = std::atoi(v);
+        } else if (arg == "--stats-ms") {
+            const char* v = next("--stats-ms"); if (!v) return false; opt.stats_ms = std::atoi(v);
+        } else if (arg == "--duration") {
+            const char* v = next("--duration"); if (!v) return false; opt.duration_s = std::atoi(v);
+        } else if (arg == "--snapshots") {
+            const char* v = next("--snapshots"); if (!v) return false; opt.snapshots_dir = v;
+        } else if (arg == "--snapshot-every") {
+            const char* v = next("--snapshot-every"); if (!v) return false; opt.snapshot_every = std::atoi(v);
+        } else if (arg == "--snapshot-limit") {
+            const char* v = next("--snapshot-limit"); if (!v) return false; opt.snapshot_limit = std::atoi(v);
+        } else if (arg == "--record") {
+            const char* v = next("--record"); if (!v) return false; opt.record_file = v;
+        } else if (arg == "--save-hevc") {
+            const char* v = next("--save-hevc"); if (!v) return false; opt.save_hevc = v;
+        } else if (arg == "--no-window") {
+            opt.window = false;
+        } else {
+            std::fprintf(stderr, "unknown option: %s\n", arg.c_str());
+            return false;
+        }
+    }
+    return true;
+}
+
+// ----------------------------------------------------------------------------
+// Display: SDL2 window when compiled in, otherwise headless
+// ----------------------------------------------------------------------------
+class VideoDisplay {
+public:
+    bool open(int /*width*/, int /*height*/, bool want_window) {
+#ifdef ON_HAVE_SDL2
+        if (!want_window) return false;
+        if (SDL_Init(SDL_INIT_VIDEO) != 0) {
+            std::fprintf(stderr, "[display] SDL_Init failed: %s (headless)\n", SDL_GetError());
+            return false;
+        }
+        window_ = SDL_CreateWindow("ON HEVC Receiver", SDL_WINDOWPOS_CENTERED,
+                                   SDL_WINDOWPOS_CENTERED, 1280, 720,
+                                   SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE);
+        if (window_ == nullptr) {
+            std::fprintf(stderr, "[display] SDL_CreateWindow failed: %s (headless)\n", SDL_GetError());
+            SDL_Quit();
+            return false;
+        }
+        renderer_ = SDL_CreateRenderer(window_, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+        if (renderer_ == nullptr) {
+            renderer_ = SDL_CreateRenderer(window_, -1, SDL_RENDERER_SOFTWARE);
+        }
+        std::printf("[display] SDL2 window opened\n");
+        active_ = true;
+        return true;
+#else
+        (void)want_window;
+        return false;
+#endif
+    }
+
+    void show(const uint8_t* i420, int width, int height) {
+#ifdef ON_HAVE_SDL2
+        if (!active_) return;
+        if (texture_ == nullptr || width != width_ || height != height_) {
+            if (texture_ != nullptr) SDL_DestroyTexture(texture_);
+            texture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_IYUV,
+                                         SDL_TEXTUREACCESS_STREAMING, width, height);
+            width_ = width;
+            height_ = height;
+        }
+        if (texture_ == nullptr) return;
+        const uint8_t* planes[3] = {
+            i420,
+            i420 + static_cast<size_t>(width) * height,
+            i420 + static_cast<size_t>(width) * height * 5 / 4};
+        int pitches[3] = {width, width / 2, width / 2};
+        SDL_UpdateYUVTexture(texture_, nullptr, planes[0], pitches[0],
+                             planes[1], pitches[1], planes[2], pitches[2]);
+        SDL_RenderClear(renderer_);
+        SDL_RenderCopy(renderer_, texture_, nullptr, nullptr);
+        SDL_RenderPresent(renderer_);
+#else
+        (void)i420; (void)width; (void)height;
+#endif
+    }
+
+    void poll() {
+#ifdef ON_HAVE_SDL2
+        if (!active_) return;
+        SDL_Event event;
+        while (SDL_PollEvent(&event)) {
+            if (event.type == SDL_QUIT) g_stop = true;
+            if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE) g_stop = true;
+        }
+#endif
+    }
+
+    void close() {
+#ifdef ON_HAVE_SDL2
+        if (texture_ != nullptr) SDL_DestroyTexture(texture_);
+        if (renderer_ != nullptr) SDL_DestroyRenderer(renderer_);
+        if (window_ != nullptr) SDL_DestroyWindow(window_);
+        if (active_) SDL_Quit();
+        texture_ = nullptr;
+        renderer_ = nullptr;
+        window_ = nullptr;
+        active_ = false;
+#endif
+    }
+
+    bool active() const {
+#ifdef ON_HAVE_SDL2
+        return active_;
+#else
+        return false;
+#endif
+    }
+
+private:
+#ifdef ON_HAVE_SDL2
+    SDL_Window* window_ = nullptr;
+    SDL_Renderer* renderer_ = nullptr;
+    SDL_Texture* texture_ = nullptr;
+    bool active_ = false;
+#endif
+    int width_ = 0;
+    int height_ = 0;
+};
+
+// Count VPS(32)/SPS(33)/PPS(34) in an Annex-B access unit.
+void scan_parameter_sets(const uint8_t* data, size_t size, uint64_t* vps, uint64_t* sps,
+                         uint64_t* pps) {
+    for (size_t i = 0; i + 3 < size; ++i) {
+        if (data[i] != 0 || data[i + 1] != 0 || data[i + 2] != 1) continue;
+        const size_t nal = i + 3;
+        if (nal >= size) break;
+        const unsigned type = (data[nal] >> 1) & 0x3F;
+        if (type == 32) ++*vps;
+        else if (type == 33) ++*sps;
+        else if (type == 34) ++*pps;
+        i = nal;  // continue right after the NAL header byte
+    }
+}
+
+inline uint8_t clamp8(int v) {
+    return static_cast<uint8_t>(v < 0 ? 0 : (v > 255 ? 255 : v));
+}
+
+bool write_ppm(const std::string& path, const uint8_t* i420, int width, int height) {
+    FILE* file = std::fopen(path.c_str(), "wb");
+    if (file == nullptr) return false;
+    std::fprintf(file, "P6\n%d %d\n255\n", width, height);
+
+    const uint8_t* yp = i420;
+    const uint8_t* up = i420 + static_cast<size_t>(width) * height;
+    const uint8_t* vp = up + static_cast<size_t>(width / 2) * (height / 2);
+    std::vector<uint8_t> row(static_cast<size_t>(width) * 3);
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            const int Y = yp[static_cast<size_t>(y) * width + x];
+            const int U = up[static_cast<size_t>(y / 2) * (width / 2) + x / 2] - 128;
+            const int V = vp[static_cast<size_t>(y / 2) * (width / 2) + x / 2] - 128;
+            const int c = Y - 16;
+            const int r = (298 * c + 409 * V + 128) >> 8;
+            const int g = (298 * c - 100 * U - 208 * V + 128) >> 8;
+            const int b = (298 * c + 516 * U + 128) >> 8;
+            row[static_cast<size_t>(x) * 3 + 0] = clamp8(r);
+            row[static_cast<size_t>(x) * 3 + 1] = clamp8(g);
+            row[static_cast<size_t>(x) * 3 + 2] = clamp8(b);
+        }
+        std::fwrite(row.data(), 1, row.size(), file);
+    }
+    std::fclose(file);
+    return true;
+}
+
+struct Assembly {
+    std::vector<uint8_t> data;
+    std::vector<uint8_t> have;
+    uint16_t count = 0;
+    uint16_t got = 0;
+    uint32_t frame_size = 0;
+    uint32_t capture_ts = 0;
+    int64_t first_ms = 0;
+    bool keyframe = false;
+};
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    Options opt;
+    if (!parse_args(argc, argv, opt)) {
+        print_usage(argv[0]);
+        return 1;
+    }
+
+    std::signal(SIGINT, handle_signal);
+    std::signal(SIGTERM, handle_signal);
+
+    on::UdpEndpoint endpoint;
+    std::string error;
+    if (!endpoint.open(static_cast<uint16_t>(opt.port), &error)) {
+        std::fprintf(stderr, "transport: %s\n", error.c_str());
+        return 1;
+    }
+    std::printf("=== ON HEVC Receiver ===\n");
+    std::printf("listening........... UDP 0.0.0.0:%u (ON v1, LAN profile)\n",
+                endpoint.local_port());
+    std::printf("frame expiry........ %d ms\n", opt.frame_timeout_ms);
+#ifdef ON_HAVE_SDL2
+    std::printf("display............. SDL2 window %s\n", opt.window ? "enabled" : "disabled");
+#else
+    std::printf("display............. headless (SDL2 not available at build time)\n");
+#endif
+
+    ON::Codec::CodecConfig codec_config;
+    codec_config.type = ON::Codec::CodecType::HEVC;
+    auto decoder = ON::Codec::Hevc::createDecoder(codec_config);
+    if (!decoder) {
+        std::fprintf(stderr, "failed to create the HEVC decoder\n");
+        return 1;
+    }
+
+    VideoDisplay display;
+    display.open(0, 0, opt.window);
+
+    FILE* recording = nullptr;
+    if (!opt.record_file.empty()) {
+        recording = std::fopen(opt.record_file.c_str(), "wb");
+        if (recording == nullptr) {
+            std::fprintf(stderr, "cannot open recording file %s\n", opt.record_file.c_str());
+        }
+    }
+
+    FILE* hevc_dump = nullptr;
+    if (!opt.save_hevc.empty()) {
+        hevc_dump = std::fopen(opt.save_hevc.c_str(), "wb");
+        if (hevc_dump == nullptr) {
+            std::fprintf(stderr, "cannot open HEVC dump %s\n", opt.save_hevc.c_str());
+        }
+    }
+    uint64_t nal_vps = 0, nal_sps = 0, nal_pps = 0, hevc_bytes = 0;
+
+    std::unordered_map<uint64_t, Assembly> pending;
+    std::unordered_map<uint64_t, int64_t> expired_keys;
+    on::RateMeter rx_rate;
+    on::RateMeter decode_rate;
+    on::EmaMeter decode_latency;
+    on::EmaMeter rtt;
+
+    uint64_t frames_started = 0;
+    uint64_t frames_completed = 0;
+    uint64_t frames_incomplete = 0;
+    uint64_t frames_decoded = 0;
+    uint64_t decode_failures = 0;
+    uint64_t fragments_expected = 0;
+    uint64_t fragments_received = 0;
+    uint64_t duplicates = 0;
+    uint64_t late_fragments = 0;
+    uint64_t malformed = 0;
+    uint64_t bytes_received = 0;
+    uint64_t snapshots = 0;
+    uint64_t hevc_units = 0;
+    bool need_keyframe = true;
+    uint32_t ping_seq = 0;
+    int64_t last_ping_ms = 0;
+    int64_t last_stats_ms = on::steady_ms();
+    uint64_t last_bytes = 0;
+    const int64_t start_ms = on::steady_ms();
+    struct PingEntry { uint32_t seq = 0; int64_t sent_ms = 0; bool valid = false; };
+    PingEntry pings[64];
+    std::memset(pings, 0, sizeof(pings));
+
+    const int64_t now0 = on::steady_ms();
+    rx_rate.reset(now0);
+    decode_rate.reset(now0);
+
+    auto expire_frames = [&](int64_t now) {
+        for (auto it = pending.begin(); it != pending.end();) {
+            if (now - it->second.first_ms > opt.frame_timeout_ms) {
+                ++frames_incomplete;
+                need_keyframe = true;
+                // A frame that expires is a real loss: count its fragments.
+                fragments_expected += it->second.count;
+                fragments_received += it->second.got;
+                expired_keys[it->first] = now;
+                it = pending.erase(it);
+            } else {
+                ++it;
+            }
+        }
+        // Forget expired keys after 3 s so a wrapped frame id can be reused.
+        for (auto it = expired_keys.begin(); it != expired_keys.end();) {
+            if (now - it->second > 3000) {
+                it = expired_keys.erase(it);
+            } else {
+                ++it;
+            }
+        }
+    };
+
+    auto finish_frame = [&](Assembly& assembly) {
+        ++frames_completed;
+        rx_rate.add();
+
+        // Dump the access unit exactly as it arrived over ON (Annex-B).
+        if (hevc_dump != nullptr && !assembly.data.empty()) {
+            std::fwrite(assembly.data.data(), 1, assembly.data.size(), hevc_dump);
+            hevc_bytes += assembly.data.size();
+            ++hevc_units;
+            scan_parameter_sets(assembly.data.data(), assembly.data.size(), &nal_vps, &nal_sps,
+                                &nal_pps);
+        }
+        if (need_keyframe) {
+            if (!assembly.keyframe) {
+                return;  // wait for an IRAP before decoding again
+            }
+            decoder->reset();
+            need_keyframe = false;
+        }
+
+        auto result = decoder->decode(assembly.data.data(), assembly.data.size());
+        if (!result.success) {
+            ++decode_failures;
+            return;
+        }
+        ++frames_decoded;
+        decode_rate.add();
+        decode_latency.add(static_cast<double>(result.decode_latency_ms));
+
+        display.poll();
+        display.show(result.frame_data.data(), result.width, result.height);
+
+        if (recording != nullptr) {
+            std::fwrite(result.frame_data.data(), 1, result.frame_data.size(), recording);
+        }
+
+        if (!opt.snapshots_dir.empty() && opt.snapshot_limit > 0 &&
+            frames_decoded == 1) {
+            char path[1024];
+            std::snprintf(path, sizeof(path), "%s/frame_%05llu.ppm",
+                          opt.snapshots_dir.c_str(),
+                          static_cast<unsigned long long>(frames_decoded));
+            if (write_ppm(path, result.frame_data.data(), result.width, result.height)) {
+                ++snapshots;
+                std::printf("[snapshot] %s (%dx%d)\n", path, result.width, result.height);
+            }
+        } else if (!opt.snapshots_dir.empty() && opt.snapshot_limit > 0 &&
+                   opt.snapshot_every > 0 &&
+                   frames_decoded % static_cast<uint64_t>(opt.snapshot_every) == 0 &&
+                   snapshots < static_cast<uint64_t>(opt.snapshot_limit)) {
+            char path[1024];
+            std::snprintf(path, sizeof(path), "%s/frame_%05llu.ppm",
+                          opt.snapshots_dir.c_str(),
+                          static_cast<unsigned long long>(frames_decoded));
+            if (write_ppm(path, result.frame_data.data(), result.width, result.height)) {
+                ++snapshots;
+                std::printf("[snapshot] %s (%dx%d)\n", path, result.width, result.height);
+            }
+        }
+    };
+
+    std::printf("waiting for HEVC over ON...\n");
+    std::fflush(stdout);
+
+    while (!g_stop) {
+        if (opt.duration_s > 0 &&
+            on::steady_ms() - start_ms >= static_cast<int64_t>(opt.duration_s) * 1000) {
+            break;
+        }
+        display.poll();
+
+        on::Packet packet;
+        const int status = endpoint.receive(packet, 20);
+        const int64_t now = on::steady_ms();
+        if (status < 0) break;
+        expire_frames(now);
+
+        if (status == 1 && endpoint.has_peer() && !endpoint.peer_ip().empty()) {
+            static std::string remote_set_ip;
+            const std::string ip = endpoint.peer_ip();
+            if (remote_set_ip != ip) {
+                std::string set_error;
+                endpoint.set_remote(ip, endpoint.peer_port(), &set_error);
+                remote_set_ip = ip;
+            }
+        }
+
+        if (status == 1) {
+            if (opt.stream_id != 0 && packet.header.stream_id != opt.stream_id) {
+                continue;
+            }
+            if (packet.header.type == on::PacketType::Data) {
+                if (packet.payload.size() < on::kFragmentHeaderSize) {
+                    ++malformed;
+                    continue;
+                }
+                on::FragmentHeader frag;
+                on::parse_fragment_header(packet.payload.data(), packet.payload.size(), frag);
+                if (frag.count == 0 || frag.index >= frag.count ||
+                    frag.frame_size == 0 || frag.frame_size > 32u * 1024u * 1024u) {
+                    ++malformed;
+                    continue;
+                }
+                if (packet.header.frame_id == 0 && packet.header.seq_num == 0 && frames_started == 0) {
+                    std::printf("[rx] first DATA packet from %s\n", endpoint.peer_ip().c_str());
+                }
+
+                const uint64_t key =
+                    (static_cast<uint64_t>(packet.header.stream_id) << 32) |
+                    packet.header.frame_id;
+                if (expired_keys.count(key) != 0) {
+                    ++late_fragments;  // fragment of a frame already given up on
+                    continue;
+                }
+                auto it = pending.find(key);
+                if (it == pending.end()) {
+                    Assembly assembly;
+                    assembly.count = frag.count;
+                    assembly.frame_size = frag.frame_size;
+                    assembly.capture_ts = packet.header.timestamp;
+                    assembly.first_ms = now;
+                    assembly.keyframe = (frag.flags & on::kFragFlagKeyframe) != 0;
+                    assembly.data.assign(frag.frame_size, 0);
+                    assembly.have.assign(frag.count, 0);
+                    ++frames_started;
+                    it = pending.emplace(key, std::move(assembly)).first;
+                }
+                Assembly& assembly = it->second;
+                if (assembly.count != frag.count || assembly.frame_size != frag.frame_size) {
+                    ++malformed;
+                    continue;
+                }
+
+                const size_t header = on::kFragmentHeaderSize;
+                const size_t chunk = packet.payload.size() - header;
+                const size_t offset = static_cast<size_t>(frag.index) * on::kMaxChunk;
+                if (offset >= assembly.frame_size || chunk > assembly.frame_size - offset) {
+                    ++malformed;
+                    continue;
+                }
+
+                if (assembly.have[frag.index]) {
+                    ++duplicates;
+                    continue;
+                }
+                std::memcpy(assembly.data.data() + offset,
+                            packet.payload.data() + header, chunk);
+                assembly.have[frag.index] = 1;
+                ++assembly.got;
+                bytes_received += chunk;
+
+                if (assembly.got == assembly.count) {
+                    fragments_expected += assembly.count;
+                    fragments_received += assembly.count;
+                    Assembly complete = std::move(assembly);
+                    pending.erase(it);
+                    finish_frame(complete);
+                }
+            } else if (packet.header.type == on::PacketType::Heartbeat) {
+                if (packet.payload.empty()) continue;
+                if (packet.payload[0] == on::kHeartbeatRequest) {
+                    on::Header reply = packet.header;
+                    const uint8_t kind = on::kHeartbeatReply;
+                    endpoint.send_to_peer(reply, &kind, 1);
+                } else if (packet.payload[0] == on::kHeartbeatReply) {
+                    PingEntry& entry = pings[packet.header.seq_num % 64];
+                    if (entry.valid && entry.seq == packet.header.seq_num) {
+                        rtt.add(static_cast<double>(on::steady_ms() - entry.sent_ms));
+                        entry.valid = false;
+                    }
+                }
+            }
+        }
+
+        // Receiver-initiated RTT probe (replies are echoed by the sender)
+        if (now - last_ping_ms >= 1000 && endpoint.has_peer()) {
+            on::Header header;
+            header.type = on::PacketType::Heartbeat;
+            header.stream_id = 1;
+            header.seq_num = ping_seq;
+            header.timestamp = static_cast<uint32_t>(now);
+            const uint8_t kind = on::kHeartbeatRequest;
+            if (endpoint.send_to_peer(header, &kind, 1)) {
+                PingEntry& entry = pings[ping_seq % 64];
+                entry.seq = ping_seq;
+                entry.sent_ms = now;
+                entry.valid = true;
+                ++ping_seq;
+            }
+            last_ping_ms = now;
+        }
+
+        if (now - last_stats_ms >= opt.stats_ms) {
+            const double rx_fps = rx_rate.tick(now, opt.stats_ms);
+            const double dec_fps = decode_rate.tick(now, opt.stats_ms);
+            const double bitrate = static_cast<double>(bytes_received - last_bytes) * 8.0 *
+                                   1000.0 / static_cast<double>(now - last_stats_ms);
+            const double loss =
+                fragments_expected > 0
+                    ? 100.0 * (1.0 - static_cast<double>(fragments_received) /
+                                         static_cast<double>(fragments_expected))
+                    : 0.0;
+            std::printf(
+                "[RX] rx %.1f fps | dec %.1f fps | %.2f Mbps | dec %.1f ms | rtt %.2f ms | "
+                "loss %.2f%% (%llu/%llu frags) | incomplete %llu | dup %llu | frames %llu/%llu\n",
+                rx_fps, dec_fps, bitrate / 1e6, decode_latency.value(), rtt.value(),
+                loss,
+                static_cast<unsigned long long>(fragments_received),
+                static_cast<unsigned long long>(fragments_expected),
+                static_cast<unsigned long long>(frames_incomplete),
+                static_cast<unsigned long long>(duplicates),
+                static_cast<unsigned long long>(frames_completed),
+                static_cast<unsigned long long>(frames_started));
+            std::fflush(stdout);
+            last_stats_ms = now;
+            last_bytes = bytes_received;
+        }
+    }
+
+    expire_frames(on::steady_ms() + opt.frame_timeout_ms + 1);
+    const bool window_shown = display.active();
+    display.close();
+    if (recording != nullptr) std::fclose(recording);
+    if (hevc_dump != nullptr) std::fclose(hevc_dump);
+
+    const double elapsed_s = static_cast<double>(on::steady_ms() - start_ms) / 1000.0;
+    const double loss =
+        fragments_expected > 0
+            ? 100.0 * (1.0 - static_cast<double>(fragments_received) /
+                                 static_cast<double>(fragments_expected))
+            : 0.0;
+
+    std::printf("\n=== Receiver summary ===\n");
+    std::printf("elapsed............... %.3f s\n", elapsed_s);
+    std::printf("frames started........ %llu\n", static_cast<unsigned long long>(frames_started));
+    std::printf("frames completed...... %llu\n", static_cast<unsigned long long>(frames_completed));
+    std::printf("frames decoded........ %llu\n", static_cast<unsigned long long>(frames_decoded));
+    std::printf("incomplete frames..... %llu\n", static_cast<unsigned long long>(frames_incomplete));
+    std::printf("decode failures....... %llu\n", static_cast<unsigned long long>(decode_failures));
+    std::printf("fragments............. %llu / %llu (loss %.2f%%)\n",
+                static_cast<unsigned long long>(fragments_received),
+                static_cast<unsigned long long>(fragments_expected), loss);
+    std::printf("duplicate fragments... %llu\n", static_cast<unsigned long long>(duplicates));
+    std::printf("malformed packets..... %llu\n", static_cast<unsigned long long>(malformed));
+    std::printf("bytes received........ %llu\n", static_cast<unsigned long long>(bytes_received));
+    std::printf("average bitrate....... %.3f Mbps\n",
+                elapsed_s > 0 ? bytes_received * 8.0 / elapsed_s / 1e6 : 0.0);
+    std::printf("decode latency (avg).. %.2f ms\n", decode_latency.value());
+    std::printf("RTT (avg, %llu probes) %.3f ms\n",
+                static_cast<unsigned long long>(rtt.samples()), rtt.value());
+    std::printf("HEVC access units..... %llu (%llu bytes written to %s)\n",
+                static_cast<unsigned long long>(hevc_units),
+                static_cast<unsigned long long>(hevc_bytes),
+                opt.save_hevc.empty() ? "-" : opt.save_hevc.c_str());
+    std::printf("VPS/SPS/PPS in stream. %llu / %llu / %llu\n",
+                static_cast<unsigned long long>(nal_vps),
+                static_cast<unsigned long long>(nal_sps),
+                static_cast<unsigned long long>(nal_pps));
+    std::printf("snapshots written..... %llu\n", static_cast<unsigned long long>(snapshots));
+    std::printf("window................ %s\n", window_shown ? "shown (SDL2)" : "headless");
+    std::fflush(stdout);
+    return frames_decoded > 0 ? 0 : 2;
+}

@@ -1,0 +1,25 @@
+# Build output
+build/
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+*.o
+*.so
+*.a
+
+# Large runtime captures
+evidence/*.yuv
+*.yuv
+
+# Compiled binaries committed by mistake in earlier iterations
+apps/receiver
+apps/sender
+apps/*/*
+!apps/*/*.cpp
+!apps/*/*.h
+!apps/*/CMakeLists.txt
+apps/*/*_app
+
+# other build outputs
+core/test_basic

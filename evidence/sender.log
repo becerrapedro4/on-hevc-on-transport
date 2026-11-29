@@ -1,0 +1,39 @@
+=== ON HEVC Sender ===
+remote.............. 127.0.0.1:5000
+video............... 1920x1080 @ 60 fps, GOP 60
+encoder............. libx265, preset ultrafast, target 8.00 Mbps (CBR/vbv), no B-frames
+fragmentation....... ON DATA packets, fragment header 10 B, chunk 1180 B
+[HEVC] encoder: libx265 1920x1080 @60/1 fps, target 8000 kbps, max 8000 kbps, GOP 60, bframes 0, low-latency on
+ON transport........ UDP local port 41695 -> 127.0.0.1:5000 (LAN profile)
+[encoder] keyframe with VPS/SPS/PPS in-band (nal types 32/33/34) at frame 0
+[TX] cap 60.0 fps | enc 6.6 fps | 0.42 Mbps | enc 123.6 ms | rtt 11.20 ms | frames 7 | frags 52 | enc-drop 0 | cap-drop 55
+[TX] cap 59.8 fps | enc 11.8 fps | 0.94 Mbps | enc 72.2 ms | rtt 10.69 ms | frames 19 | frags 158 | enc-drop 0 | cap-drop 104
+[TX] cap 60.4 fps | enc 13.2 fps | 1.14 Mbps | enc 89.2 ms | rtt 7.95 ms | frames 33 | frags 292 | enc-drop 0 | cap-drop 154
+[TX] cap 59.7 fps | enc 13.3 fps | 1.17 Mbps | enc 73.7 ms | rtt 8.16 ms | frames 47 | frags 429 | enc-drop 0 | cap-drop 203
+[TX] cap 60.4 fps | enc 11.7 fps | 0.95 Mbps | enc 84.2 ms | rtt 8.17 ms | frames 59 | frags 538 | enc-drop 0 | cap-drop 253
+[TX] cap 60.3 fps | enc 10.5 fps | 1.07 Mbps | enc 89.9 ms | rtt 9.77 ms | frames 70 | frags 662 | enc-drop 0 | cap-drop 305
+[TX] cap 59.3 fps | enc 12.0 fps | 1.15 Mbps | enc 84.3 ms | rtt 9.03 ms | frames 83 | frags 801 | enc-drop 0 | cap-drop 356
+[TX] cap 60.4 fps | enc 12.5 fps | 1.16 Mbps | enc 69.3 ms | rtt 9.00 ms | frames 96 | frags 937 | enc-drop 0 | cap-drop 406
+[TX] cap 59.7 fps | enc 12.9 fps | 1.03 Mbps | enc 91.3 ms | rtt 13.80 ms | frames 109 | frags 1053 | enc-drop 0 | cap-drop 453
+[TX] cap 59.9 fps | enc 11.1 fps | 1.03 Mbps | enc 212.4 ms | rtt 8.39 ms | frames 121 | frags 1178 | enc-drop 0 | cap-drop 506
+[TX] cap 60.8 fps | enc 12.9 fps | 1.27 Mbps | enc 52.1 ms | rtt 8.82 ms | frames 134 | frags 1319 | enc-drop 0 | cap-drop 554
+[TX] cap 59.6 fps | enc 12.7 fps | 1.27 Mbps | enc 81.5 ms | rtt 9.31 ms | frames 147 | frags 1464 | enc-drop 0 | cap-drop 602
+[TX] cap 60.2 fps | enc 7.9 fps | 0.82 Mbps | enc 111.1 ms | rtt 14.61 ms | frames 155 | frags 1556 | enc-drop 0 | cap-drop 655
+[TX] cap 59.6 fps | enc 11.4 fps | 1.20 Mbps | enc 104.9 ms | rtt 13.06 ms | frames 167 | frags 1696 | enc-drop 0 | cap-drop 706
+[TX] cap 59.8 fps | enc 11.6 fps | 1.26 Mbps | enc 214.4 ms | rtt 7.24 ms | frames 181 | frags 1865 | enc-drop 0 | cap-drop 764
+[TX] cap 60.8 fps | enc 13.3 fps | 1.36 Mbps | enc 79.6 ms | rtt 8.93 ms | frames 195 | frags 2025 | enc-drop 0 | cap-drop 814
+[TX] cap 60.0 fps | enc 13.3 fps | 1.41 Mbps | enc 77.9 ms | rtt 7.56 ms | frames 209 | frags 2188 | enc-drop 0 | cap-drop 863
+
+=== Sender summary ===
+elapsed............... 18.114 s
+frames captured....... 1082
+frames encoded........ 211
+frames without packet. 0
+keyframes............. 4
+HEVC bytes sent....... 2476502 (2.362 MiB)
+ON fragments sent..... 2204
+average bitrate....... 1.094 Mbps
+encode latency (avg).. 62.48 ms
+RTT (avg, 33 probes) 7.557 ms
+capture drops......... 869
+VPS/SPS/PPS........... confirmed in-band

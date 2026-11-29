@@ -1,0 +1,54 @@
+=== ON HEVC Receiver ===
+listening........... UDP 0.0.0.0:5000 (ON v1, LAN profile)
+frame expiry........ 100 ms
+display............. SDL2 window enabled
+[HEVC] decoder: hevc (software, low latency)
+[display] SDL2 window opened
+waiting for HEVC over ON...
+[RX] rx 0.0 fps | dec 0.0 fps | 0.00 Mbps | dec 0.0 ms | rtt 0.00 ms | loss 0.00% (0/0 frags) | incomplete 0 | dup 0 | frames 0/0
+[rx] first DATA packet from 127.0.0.1
+[snapshot] evidence/snapshots/frame_00001.ppm (1920x1080)
+[RX] rx 5.9 fps | dec 5.9 fps | 0.36 Mbps | dec 5.3 ms | rtt 0.00 ms | loss 0.00% (42/42 frags) | incomplete 0 | dup 0 | frames 6/6
+[RX] rx 10.9 fps | dec 10.9 fps | 0.88 Mbps | dec 5.8 ms | rtt 5.60 ms | loss 0.00% (140/140 frags) | incomplete 0 | dup 0 | frames 17/17
+[RX] rx 13.8 fps | dec 13.8 fps | 1.17 Mbps | dec 4.2 ms | rtt 1.12 ms | loss 0.00% (272/272 frags) | incomplete 0 | dup 0 | frames 31/31
+[snapshot] evidence/snapshots/frame_00040.ppm (1920x1080)
+[RX] rx 13.0 fps | dec 13.0 fps | 1.11 Mbps | dec 4.7 ms | rtt 1.82 ms | loss 0.00% (395/395 frags) | incomplete 0 | dup 0 | frames 44/44
+[RX] rx 11.9 fps | dec 11.9 fps | 0.98 Mbps | dec 3.4 ms | rtt 14.76 ms | loss 0.00% (505/505 frags) | incomplete 0 | dup 0 | frames 56/56
+[RX] rx 10.8 fps | dec 10.8 fps | 1.08 Mbps | dec 4.4 ms | rtt 15.75 ms | loss 0.00% (628/628 frags) | incomplete 0 | dup 0 | frames 67/67
+[RX] rx 12.0 fps | dec 12.0 fps | 1.17 Mbps | dec 5.0 ms | rtt 11.15 ms | loss 0.00% (759/759 frags) | incomplete 0 | dup 0 | frames 79/79
+[snapshot] evidence/snapshots/frame_00080.ppm (1920x1080)
+[RX] rx 12.0 fps | dec 12.0 fps | 1.10 Mbps | dec 4.9 ms | rtt 11.83 ms | loss 0.00% (883/883 frags) | incomplete 0 | dup 0 | frames 91/91
+[RX] rx 12.9 fps | dec 12.9 fps | 1.16 Mbps | dec 4.8 ms | rtt 10.37 ms | loss 0.00% (1013/1013 frags) | incomplete 0 | dup 0 | frames 104/104
+[RX] rx 12.9 fps | dec 12.9 fps | 1.07 Mbps | dec 4.0 ms | rtt 18.07 ms | loss 0.00% (1133/1133 frags) | incomplete 0 | dup 0 | frames 117/118
+[snapshot] evidence/snapshots/frame_00120.ppm (1920x1080)
+[RX] rx 10.0 fps | dec 10.0 fps | 1.06 Mbps | dec 4.5 ms | rtt 3.61 ms | loss 0.00% (1250/1250 frags) | incomplete 0 | dup 0 | frames 127/127
+[RX] rx 13.9 fps | dec 13.9 fps | 1.31 Mbps | dec 3.2 ms | rtt 1.52 ms | loss 0.00% (1396/1396 frags) | incomplete 0 | dup 0 | frames 141/142
+[RX] rx 8.9 fps | dec 8.9 fps | 0.89 Mbps | dec 8.8 ms | rtt 0.30 ms | loss 0.00% (1498/1498 frags) | incomplete 0 | dup 0 | frames 150/150
+[snapshot] evidence/snapshots/frame_00160.ppm (1920x1080)
+[RX] rx 11.8 fps | dec 11.8 fps | 1.27 Mbps | dec 4.2 ms | rtt 13.66 ms | loss 0.00% (1640/1640 frags) | incomplete 0 | dup 0 | frames 162/162
+[RX] rx 11.0 fps | dec 11.0 fps | 1.10 Mbps | dec 4.1 ms | rtt 5.13 ms | loss 0.00% (1761/1761 frags) | incomplete 0 | dup 0 | frames 173/173
+[RX] rx 11.8 fps | dec 11.8 fps | 1.35 Mbps | dec 5.0 ms | rtt 9.03 ms | loss 0.00% (1915/1915 frags) | incomplete 0 | dup 0 | frames 185/185
+[RX] rx 12.8 fps | dec 12.8 fps | 1.28 Mbps | dec 5.8 ms | rtt 8.21 ms | loss 0.00% (2060/2060 frags) | incomplete 0 | dup 0 | frames 198/198
+[snapshot] evidence/snapshots/frame_00200.ppm (1920x1080)
+[RX] rx 12.9 fps | dec 12.9 fps | 1.29 Mbps | dec 4.0 ms | rtt 4.84 ms | loss 0.00% (2204/2204 frags) | incomplete 0 | dup 0 | frames 211/211
+[RX] rx 0.0 fps | dec 0.0 fps | 0.00 Mbps | dec 4.0 ms | rtt 4.84 ms | loss 0.00% (2204/2204 frags) | incomplete 0 | dup 0 | frames 211/211
+[RX] rx 0.0 fps | dec 0.0 fps | 0.00 Mbps | dec 4.0 ms | rtt 4.84 ms | loss 0.00% (2204/2204 frags) | incomplete 0 | dup 0 | frames 211/211
+
+=== Receiver summary ===
+elapsed............... 22.015 s
+frames started........ 211
+frames completed...... 211
+frames decoded........ 211
+incomplete frames..... 0
+decode failures....... 0
+fragments............. 2204 / 2204 (loss 0.00%)
+duplicate fragments... 0
+malformed packets..... 0
+bytes received........ 2476502
+average bitrate....... 0.900 Mbps
+decode latency (avg).. 4.00 ms
+RTT (avg, 18 probes) 4.841 ms
+HEVC access units..... 211 (2476502 bytes written to evidence/received.h265)
+VPS/SPS/PPS in stream. 4 / 4 / 4
+snapshots written..... 6
+window................ shown (SDL2)
