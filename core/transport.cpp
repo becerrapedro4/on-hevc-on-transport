@@ -188,7 +188,7 @@ public:
 
         // Send to remote endpoint
         on_ssize_t sent = static_cast<on_ssize_t>(sendto(
-                              sockfd_, packet_data.data(),
+                              sockfd_, reinterpret_cast<const char*>(packet_data.data()),
                               static_cast<int>(packet_data.size()),
                               0, reinterpret_cast<sockaddr*>(&remote_addr_),
                               static_cast<socklen_t>(sizeof(remote_addr_))));
