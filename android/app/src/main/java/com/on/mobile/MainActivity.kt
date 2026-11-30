@@ -20,6 +20,8 @@ import android.widget.RadioButton
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import java.net.Inet4Address
+import java.net.NetworkInterface
 
 class MainActivity : Activity() {
 
@@ -48,6 +50,15 @@ class MainActivity : Activity() {
         override fun run() {
             if (radioSender.isChecked && CaptureService.running) {
                 statusText.text = CaptureService.status
+            }
+            // The receiver needs a valid Surface; if the user pressed Iniciar
+            // before the view was created, start it as soon as it exists.
+            if (pendingReceiverPort != 0 && receiver == null &&
+                surfaceView.holder.surface.isValid
+            ) {
+                val port = pendingReceiverPort
+                pendingReceiverPort = 0
+                startReceiver(surfaceView.holder.surface, port)
             }
             updateButtons()
             ui.postDelayed(this, 500)
@@ -123,7 +134,36 @@ class MainActivity : Activity() {
     private fun updateMode() {
         val sender = radioSender.isChecked
         profileRow.visibility = if (sender) View.VISIBLE else View.INVISIBLE
+        // The address field is the destination of the sender only: a receiver
+        // cannot "connect" to an IP, the remote has to target this device.
+        ipField.visibility = if (sender) View.VISIBLE else View.GONE
         surfaceView.visibility = if (sender) View.GONE else View.VISIBLE
+        if (!sender && receiver == null) {
+            statusText.text = receiverHint()
+        }
+    }
+
+    /** This device's Wi-Fi IPv4 address, so the peer can be pointed at it. */
+    private fun localIpv4(): String? {
+        try {
+            for (nif in NetworkInterface.getNetworkInterfaces()) {
+                if (!nif.isUp || nif.isLoopback) continue
+                for (address in nif.inetAddresses) {
+                    if (address is Inet4Address && !address.isLoopbackAddress) {
+                        val ip = address.hostAddress ?: continue
+                        if (!ip.startsWith("169.254.")) return ip
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return null
+    }
+
+    private fun receiverHint(): String {
+        val port = portField.text.toString().toIntOrNull() ?: OnProtocol.DEFAULT_PORT
+        val ip = localIpv4() ?: "sin IPv4"
+        return getString(R.string.receiver_hint, ip, port)
     }
 
     private fun updateButtons() {
@@ -219,6 +259,8 @@ class MainActivity : Activity() {
         }
         if (engine.start()) {
             receiver = engine
+            statusText.text = receiverHint()
+            toast(receiverHint().replace("\n", " "))
         } else {
             engine.release()
         }
