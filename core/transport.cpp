@@ -9,12 +9,18 @@
 #include <condition_variable>
 #include <queue>
 #include <functional>
+#ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#else
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <unistd.h>
 #include <errno.h>
+#endif
 #include <cstring>
+#include <string>
 
 // ----------------------------------------------------------------------------
 // Console logging helper (conditionally compiled)
@@ -24,6 +30,36 @@
 #define ON_TRANSPORT_LOG(fmt, ...) std::cerr << "[ON-Transport] " fmt << std::endl
 #else
 #define ON_TRANSPORT_LOG(fmt, ...) ((void)0)
+#endif
+
+// ----------------------------------------------------------------------------
+// Socket portability (POSIX vs Winsock)
+// ----------------------------------------------------------------------------
+
+#ifdef _WIN32
+using on_ssize_t = int;
+#define ON_CLOSE_SOCKET(fd) closesocket(static_cast<SOCKET>(fd))
+inline int on_last_socket_error() { return WSAGetLastError(); }
+inline std::string on_socket_error_text() {
+    return "WSA error " + std::to_string(on_last_socket_error());
+}
+inline bool on_socket_valid(int fd) { return fd != static_cast<int>(INVALID_SOCKET); }
+inline void on_ensure_winsock() {
+    static const int ready = [] {
+        WSADATA wsa{};
+        return WSAStartup(MAKEWORD(2, 2), &wsa) == 0;
+    }();
+    (void)ready;
+}
+constexpr int ON_EINTR = WSAEINTR;
+#else
+using on_ssize_t = ssize_t;
+#define ON_CLOSE_SOCKET(fd) ::close(fd)
+inline int on_last_socket_error() { return errno; }
+inline std::string on_socket_error_text() { return std::strerror(errno); }
+inline bool on_socket_valid(int fd) { return fd >= 0; }
+inline void on_ensure_winsock() {}
+constexpr int ON_EINTR = EINTR;
 #endif
 
 // ----------------------------------------------------------------------------
@@ -54,29 +90,35 @@ public:
         local_port_ = config.receiver_port;
         if (local_port_ <= 0) local_port_ = 5000;
 
-        // Create UDP socket
-        sockfd_ = socket(AF_INET, SOCK_DGRAM, 0);
-        if (sockfd_ < 0) {
-            ON_TRANSPORT_LOG("[UDP Transport] Failed to create socket: " << strerror(errno));
+        // Create UDP socket (Winsock needs an explicit initialisation first)
+        on_ensure_winsock();
+        sockfd_ = static_cast<int>(socket(AF_INET, SOCK_DGRAM, 0));
+        if (!on_socket_valid(sockfd_)) {
+            ON_TRANSPORT_LOG("[UDP Transport] Failed to create socket: " << on_socket_error_text());
             return false;
         }
 
         // Set socket options for low latency (LAN) or larger buffers (WAN)
         int reuse = 1;
-        setsockopt(sockfd_, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
+        setsockopt(sockfd_, SOL_SOCKET, SO_REUSEADDR,
+                   reinterpret_cast<const char*>(&reuse), sizeof(reuse));
 
         if (profile_ == ON::TransportProfile::LAN) {
             // LAN: smaller send buffer, lower latency
             int send_buf = 256 * 1024;  // 256 KB
-            setsockopt(sockfd_, SOL_SOCKET, SO_SNDBUF, &send_buf, sizeof(send_buf));
+            setsockopt(sockfd_, SOL_SOCKET, SO_SNDBUF,
+                       reinterpret_cast<const char*>(&send_buf), sizeof(send_buf));
             int recv_buf = 256 * 1024;
-            setsockopt(sockfd_, SOL_SOCKET, SO_RCVBUF, &recv_buf, sizeof(recv_buf));
+            setsockopt(sockfd_, SOL_SOCKET, SO_RCVBUF,
+                       reinterpret_cast<const char*>(&recv_buf), sizeof(recv_buf));
         } else {
             // WAN: larger buffers for congestion safety
             int send_buf = 2 * 1024 * 1024;  // 2 MB
-            setsockopt(sockfd_, SOL_SOCKET, SO_SNDBUF, &send_buf, sizeof(send_buf));
+            setsockopt(sockfd_, SOL_SOCKET, SO_SNDBUF,
+                       reinterpret_cast<const char*>(&send_buf), sizeof(send_buf));
             int recv_buf = 2 * 1024 * 1024;
-            setsockopt(sockfd_, SOL_SOCKET, SO_RCVBUF, &recv_buf, sizeof(recv_buf));
+            setsockopt(sockfd_, SOL_SOCKET, SO_RCVBUF,
+                       reinterpret_cast<const char*>(&recv_buf), sizeof(recv_buf));
         }
 
         // Bind to local port
@@ -85,9 +127,11 @@ public:
         local_addr.sin_addr.s_addr = htonl(INADDR_ANY);
         local_addr.sin_port = htons(static_cast<uint16_t>(local_port_));
 
-        if (bind(sockfd_, reinterpret_cast<sockaddr*>(&local_addr), sizeof(local_addr)) < 0) {
-            ON_TRANSPORT_LOG("[UDP Transport] Failed to bind socket port " << local_port_ << ": " << strerror(errno));
-            close(sockfd_);
+        if (bind(sockfd_, reinterpret_cast<sockaddr*>(&local_addr),
+                 static_cast<socklen_t>(sizeof(local_addr))) < 0) {
+            ON_TRANSPORT_LOG("[UDP Transport] Failed to bind socket port " << local_port_
+                             << ": " << on_socket_error_text());
+            ON_CLOSE_SOCKET(sockfd_);
             sockfd_ = -1;
             return false;
         }
@@ -115,7 +159,7 @@ public:
         state_ = ON::SessionState::TERMINATED;
 
         if (sockfd_ >= 0) {
-            close(sockfd_);
+            ON_CLOSE_SOCKET(sockfd_);
             sockfd_ = -1;
         }
 
@@ -143,13 +187,14 @@ public:
         }
 
         // Send to remote endpoint
-        ssize_t sent = sendto(sockfd_, packet_data.data(),
+        on_ssize_t sent = static_cast<on_ssize_t>(sendto(
+                              sockfd_, packet_data.data(),
                               static_cast<int>(packet_data.size()),
                               0, reinterpret_cast<sockaddr*>(&remote_addr_),
-                              sizeof(remote_addr_));
+                              static_cast<socklen_t>(sizeof(remote_addr_))));
 
         if (sent < 0) {
-            ON_TRANSPORT_LOG("[UDP Transport] sendto error: " << strerror(errno));
+            ON_TRANSPORT_LOG("[UDP Transport] sendto error: " << on_socket_error_text());
             return false;
         }
 
@@ -266,7 +311,7 @@ public:
         std::lock_guard<std::mutex> lock(mutex_);
         state_ = ON::SessionState::TERMINATED;
         if (sockfd_ >= 0) {
-            close(sockfd_);
+            ON_CLOSE_SOCKET(sockfd_);
             sockfd_ = -1;
         }
         ON_TRANSPORT_LOG("[UDP Transport] Transport released");
@@ -293,14 +338,15 @@ private:
 
         while (state_.load() != ON::SessionState::TERMINATED) {
             // Receive packet
-            ssize_t recv_len = recvfrom(sockfd_, buffer, sizeof(buffer) - 1,
+            on_ssize_t recv_len = static_cast<on_ssize_t>(recvfrom(
+                                        sockfd_, buffer, static_cast<int>(sizeof(buffer) - 1),
                                         0, reinterpret_cast<sockaddr*>(&sender_addr),
-                                        &sender_len);
+                                        &sender_len));
 
             if (recv_len < 0) {
-                if (errno == EINTR) continue;  // interrupted, try again
+                if (on_last_socket_error() == ON_EINTR) continue;  // interrupted, try again
                 if (state_.load() == ON::SessionState::TERMINATED) break;
-                ON_TRANSPORT_LOG("[UDP Transport] recvfrom error: " << strerror(errno));
+                ON_TRANSPORT_LOG("[UDP Transport] recvfrom error: " << on_socket_error_text());
                 std::this_thread::sleep_for(std::chrono::milliseconds(10));
                 continue;
             }
