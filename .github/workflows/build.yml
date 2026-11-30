@@ -76,18 +76,26 @@ jobs:
           ls -l dist/windows
 
       # Loads the DLLs for real: catches missing runtime dependencies such as
-      # SDL3.dll before the artifact is published.
+      # SDL3.dll before the artifact is published. The distribution is copied
+      # elsewhere and run without /ucrt64/bin on PATH, so only the DLLs that
+      # ship next to the .exe can satisfy the loader (what a user gets when
+      # double-clicking the extracted folder).
       - name: Smoke run (runtime DLLs load)
         run: |
           set -e
-          for exe in dist/windows/on_hevc_sender.exe dist/windows/on_hevc_receiver.exe; do
+          rundir="$RUNNER_TEMP/smoke"
+          rm -rf "$rundir"
+          mkdir -p "$rundir"
+          cp -a dist/windows/. "$rundir/"
+          cd "$rundir"
+          for exe in on_hevc_sender.exe on_hevc_receiver.exe; do
             echo "== $exe"
-            if ! timeout 60 "$exe" --help > "$exe.help.txt" 2>&1; then
-              cat "$exe.help.txt"
+            if ! PATH=/usr/bin timeout 60 ./"$exe" --help > "./$exe.help.txt" 2>&1; then
+              cat "./$exe.help.txt"
               echo "$exe failed to start"
               exit 1
             fi
-            head -3 "$exe.help.txt"
+            head -3 "./$exe.help.txt"
           done
 
       - name: Upload Windows executables
