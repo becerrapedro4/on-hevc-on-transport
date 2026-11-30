@@ -38,6 +38,7 @@ jobs:
             mingw-w64-ucrt-x86_64-ffmpeg
             mingw-w64-ucrt-x86_64-x265
             mingw-w64-ucrt-x86_64-sdl2
+            mingw-w64-ucrt-x86_64-sdl3
 
       - name: Configure
         run: cmake -S . -B build-ci -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -50,11 +51,44 @@ jobs:
           set -e
           mkdir -p dist/windows
           find build-ci -name 'on_hevc_*.exe' -exec cp -v {} dist/windows/ \;
-          for exe in dist/windows/*.exe; do
-            ldd "$exe" | awk '/=>/ && $3 ~ /\/(ucrt64|mingw64)\// {print $3}' | sort -u |
-              while read -r dll; do cp -f "$dll" dist/windows/; done
-          done
+
+          # Recursive: a copied DLL pulls in its own MinGW runtime DLLs.
+          copy_deps() {
+            ldd "$1" | awk '/=>/ && $3 ~ /\/(ucrt64|mingw64)\// {print $3}' | sort -u |
+              while read -r dll; do
+                base="$(basename "$dll")"
+                if [ ! -e "dist/windows/$base" ]; then
+                  cp -f "$dll" dist/windows/
+                  copy_deps "$dll"
+                fi
+              done
+          }
+
+          for exe in dist/windows/*.exe; do copy_deps "$exe"; done
+
+          # MSYS2 ships sdl2 as sdl2-compat: SDL2.dll is a ~380 KB shim that
+          # loads SDL3.dll at run time with LoadLibrary. That hand-off is not in
+          # any import table, so ldd does not see it and the receiver used to
+          # die with "Failed loading SDL3 library" / 0xc0000142.
+          cp -v "${MINGW_PREFIX:-/ucrt64}/bin/SDL3.dll" dist/windows/
+          copy_deps "${MINGW_PREFIX:-/ucrt64}/bin/SDL3.dll"
+
           ls -l dist/windows
+
+      # Loads the DLLs for real: catches missing runtime dependencies such as
+      # SDL3.dll before the artifact is published.
+      - name: Smoke run (runtime DLLs load)
+        run: |
+          set -e
+          for exe in dist/windows/on_hevc_sender.exe dist/windows/on_hevc_receiver.exe; do
+            echo "== $exe"
+            if ! timeout 60 "$exe" --help > "$exe.help.txt" 2>&1; then
+              cat "$exe.help.txt"
+              echo "$exe failed to start"
+              exit 1
+            fi
+            head -3 "$exe.help.txt"
+          done
 
       - name: Upload Windows executables
         uses: actions/upload-artifact@v4
