@@ -26,11 +26,9 @@ pero **no se ejecutó en este entorno** (una sola máquina virtual).
 | `codec/include/on_codec.h`, `codec/src/hevc_codec.cpp` | Interfaz `ICodec` + encoder/decoder HEVC sobre libavcodec/libx265. |
 | `apps/hevc_stream/sender.cpp` | Emisor: captura → cola acotada → encode → fragmentación → ON UDP, con métricas. |
 | `apps/hevc_stream/receiver.cpp` | Receptor: ON UDP → reensamblado → decode → ventana SDL2 / snapshots / volcado del bitstream. |
-| `apps/hevc_stream/test_pattern.h` | Fuente de prueba 1080p con movimiento real (barras, caja en movimiento, damero, barra de progreso). |
-| `apps/common/` | Librería compartida de la suite (`on_app_common`): `capture_source` (pantalla/ventana/cámara vía libavdevice), `sender_pipeline` (captura → encode → fragmentado → ON, heartbeat y métricas) y las fuentes de frames. |
+| `apps/common/test_pattern.h` | Fuente de prueba 1080p con movimiento real (barras, caja en movimiento, damero, barra de progreso). |
+| `apps/common/` | Librería compartida de la suite (`on_app_common`): `capture_source` (pantalla/ventana/cámara vía libavdevice), `sender_pipeline` (captura → encode → fragmentado → ON, heartbeat y métricas), `metrics.h` (medidores de tasa y media exponencial) y las fuentes de frames. |
 | `apps/capture/main.cpp` | ON Desktop Capture (`on_capture`): pantalla completa, región, ventana o cámara. |
-| `apps/common/camera_source.{h,cpp}` | Captura de cámara vía libavdevice (DirectShow en Windows, V4L2 en Linux). |
-| `apps/hevc_stream/metrics.h` | Medidores de tasa (FPS) y media exponencial (latencias/RTT). |
 | `evidence/` | Logs, frames decodificados y bitstream HEVC capturado a la salida del transporte. |
 
 ---

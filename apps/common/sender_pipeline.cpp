@@ -7,7 +7,6 @@
 
 #include <algorithm>
 #include <atomic>
-#include <charconv>
 #include <chrono>
 #include <condition_variable>
 #include <csignal>
@@ -99,7 +98,6 @@ int64_t now_us() {
 struct PatternFrameSource::Impl {
     Impl(int width, int height) : pattern(width, height) {}
     TestPatternSource pattern;
-    std::vector<uint8_t> buffer;
 };
 
 PatternFrameSource::PatternFrameSource(int width, int height, int fps, bool moving)
