@@ -35,7 +35,8 @@ class OnSender(
     @Volatile private var running = false
     private var controlThread: Thread? = null
 
-    private var seq = 0L
+    private var seq = 0L          // video sequence counter
+    private var audioSeq = 0L     // audio sequence counter (separate from video!)
     private var videoFrameId = 0
     private var audioFrameId = 0
     private var pingSeq = 0L
@@ -114,7 +115,7 @@ class OnSender(
                 OnProtocol.TYPE_DATA,
                 streamId,
                 frameId,
-                seq,
+                if (isVideo) seq else audioSeq,
                 ptsMs,
                 payloadSize
             )
@@ -136,7 +137,7 @@ class OnSender(
             } catch (_: Exception) {
                 // A dropped datagram is handled by the receiver's loss counters.
             }
-            seq++
+            if (isVideo) seq++ else audioSeq++
         }
 
         if (isVideo) {
