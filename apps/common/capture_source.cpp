@@ -148,6 +148,19 @@ std::vector<std::string> CaptureSource::list_devices(std::string* error) {
 
     for (int i = 0; i < list->nb_devices; ++i) {
         const AVDeviceInfo* info = list->devices[i];
+
+        // dshow enumerates audio devices too; this program only captures video.
+        if (info->nb_media_types > 0) {
+            bool has_video = false;
+            for (int t = 0; t < info->nb_media_types; ++t) {
+                if (info->media_types[t] == AVMEDIA_TYPE_VIDEO) {
+                    has_video = true;
+                    break;
+                }
+            }
+            if (!has_video) continue;
+        }
+
         std::string line = info->device_name != nullptr ? info->device_name : "";
         if (info->device_description != nullptr && *info->device_description != '\0') {
             line += "  -  ";
