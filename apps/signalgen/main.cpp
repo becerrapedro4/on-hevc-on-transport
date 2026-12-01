@@ -7,6 +7,7 @@
 // ============================================================================
 
 #include "sender_pipeline.h"
+#include "ansi_color.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -113,6 +114,7 @@ bool parse_args(int argc, char** argv, Options& opt) {
 }  // namespace
 
 int main(int argc, char** argv) {
+    on::console_init();
     Options opt;
     if (!parse_args(argc, argv, opt)) {
         print_usage(argv[0]);

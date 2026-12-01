@@ -7,8 +7,15 @@ document.querySelectorAll('.nav button').forEach(btn => {
   });
 });
 
+const API = 'http://127.0.0.1:8765';
+let logTimer = null;
+function pollLogs() {
+  fetch(API + '/logs').then(r => r.json()).then(d => {
+    document.getElementById('senderStatus').textContent = d.output || '(no output yet)';
+  }).catch(() => {});
+}
 document.getElementById('startSender').addEventListener('click', () => {
-  const params = {
+  const q = new URLSearchParams({
     remote: document.getElementById('remote').value,
     port: document.getElementById('port').value,
     width: document.getElementById('width').value,
@@ -17,7 +24,13 @@ document.getElementById('startSender').addEventListener('click', () => {
     bitrate: document.getElementById('bitrate').value,
     preset: document.getElementById('preset').value,
     mode: document.getElementById('mode').value
-  };
-  const cmd = `on_signalgen --remote ${params.remote} --port ${params.port} --width ${params.width} --height ${params.height} --fps ${params.fps} --bitrate ${params.bitrate} --preset ${params.preset} ${params.mode === 'static' ? '--static' : ''}`;
-  document.getElementById('senderStatus').textContent = 'Command:\n' + cmd + '\n\nRun this in a terminal (UI backend not connected yet).';
+  });
+  fetch(API + '/launch?' + q.toString()).then(r => r.json()).then(d => {
+    if (d.error) { document.getElementById('senderStatus').textContent = 'Error: ' + d.error; return; }
+    document.getElementById('senderStatus').textContent = 'Started PID ' + d.pid + '\n' + (d.binary || '');
+    if (logTimer) clearInterval(logTimer);
+    logTimer = setInterval(pollLogs, 1000);
+  }).catch(e => {
+    document.getElementById('senderStatus').textContent = 'Backend not reachable. Run: python ui/server.py\n' + e;
+  });
 });
