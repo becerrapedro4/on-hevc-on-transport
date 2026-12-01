@@ -3,6 +3,7 @@
 #include <charconv>
 #include <chrono>
 #include <cstdint>
+#include <stdint.h>
 #include <string>
 
 namespace on {

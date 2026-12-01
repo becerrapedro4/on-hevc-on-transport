@@ -1,0 +1,7 @@
+LIBRARY on_virtualcam_ds
+EXPORTS
+    DllMain
+    DllGetClassObject
+    DllCanUnloadNow
+    DllRegisterServer
+    DllUnregisterServer

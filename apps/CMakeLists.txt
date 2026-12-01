@@ -13,6 +13,7 @@ option(BUILD_ON_CAPTURE "Build ON Desktop Capture (on_capture)" ON)
 option(BUILD_ON_VIEWER "Build ON Viewer (on_viewer)" ON)
 option(BUILD_ON_SIGNALGEN "Build ON Signal Generator (on_signalgen)" ON)
 option(BUILD_ON_DISCOVERY "Build ON Discovery Server (on_discovery_server)" ON)
+option(BUILD_ON_VIRTUALCAM "Build ON Virtual Camera feeder (on_virtualcam)" ON)
 
 # Shared suite code: capture sources, frame sources and the sender pipeline.
 add_subdirectory(common)
@@ -35,6 +36,10 @@ endif()
 
 if(BUILD_ON_DISCOVERY)
     add_subdirectory(discovery)
+endif()
+
+if(BUILD_ON_VIRTUALCAM AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/virtualcam/CMakeLists.txt")
+    add_subdirectory(virtualcam)
 endif()
 
 if(BUILD_ON_STUDIO AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/studio/CMakeLists.txt")
