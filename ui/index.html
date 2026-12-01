@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ON Suite</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <h1>ON Suite</h1>
+      <nav class="nav">
+        <button data-tab="sender" class="active">Sender</button>
+        <button data-tab="monitor">Monitor</button>
+        <button data-tab="discovery">Discovery</button>
+        <button data-tab="router">Router</button>
+        <button data-tab="settings">Settings</button>
+        <button data-tab="viewer">Viewer</button>
+      </nav>
+    </aside>
+    <main class="content">
+      <section id="sender" class="tab">
+        <div class="card">
+          <h2>ON Sender</h2>
+          <div class="row">
+            <div><label>Remote IP</label><input id="remote" value="127.0.0.1" /></div>
+            <div><label>Port</label><input id="port" type="number" value="5000" /></div>
+            <div><label>Width</label><input id="width" type="number" value="1920" /></div>
+            <div><label>Height</label><input id="height" type="number" value="1080" /></div>
+            <div><label>FPS</label><input id="fps" type="number" value="60" /></div>
+            <div><label>Bitrate (bps)</label><input id="bitrate" type="number" value="8000000" /></div>
+            <div><label>Preset</label><select id="preset"><option>ultrafast</option><option>superfast</option><option>veryfast</option></select></div>
+            <div><label>Mode</label><select id="mode"><option value="moving">Moving pattern</option><option value="static">Static frame</option></select></div>
+          </div>
+          <button class="primary" id="startSender">Start sender</button>
+        </div>
+        <div class="card"><h2>Status</h2><div class="status" id="senderStatus">Idle.</div></div>
+      </section>
+
+      <section id="monitor" class="tab hidden">
+        <div class="card"><h2>Monitor</h2><div class="status" id="monitorStatus">No stream.</div></div>
+      </section>
+      <section id="discovery" class="tab hidden">
+        <div class="card"><h2>Discovery</h2><div class="status" id="discoveryStatus">Listening on 239.255.76.67:6399.</div></div>
+      </section>
+      <section id="router" class="tab hidden">
+        <div class="card"><h2>Router</h2><div class="row"><div><label>Route (in->host:out)</label><input id="route" value="5000->127.0.0.1:6000" /></div></div><button class="primary">Add route</button></div>
+      </section>
+      <section id="settings" class="tab hidden">
+        <div class="card"><h2>Settings</h2><div class="row"><div><label>Key</label><input id="skey" /></div><div><label>Value</label><input id="sval" /></div></div><button class="primary">Set</button></div>
+      </section>
+      <section id="viewer" class="tab hidden">
+        <div class="card"><h2>Viewer</h2><div class="status">Viewer window opens via on_viewer.</div></div>
+      </section>
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
