@@ -13,6 +13,13 @@ endif()
 
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# MinGW's default printf (msvcrt) mishandles variadic double arguments on x64,
+# printing 'nan' for the first floating-point value in a call. Use MinGW's own
+# ANSI stdio implementation instead so metrics print correctly.
+if(WIN32)
+    add_compile_definitions(__USE_MINGW_ANSI_STDIO=1)
+endif()
+
 # ============================================================================
 # Module switches
 # ============================================================================
