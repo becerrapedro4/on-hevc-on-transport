@@ -180,6 +180,9 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
     std::signal(SIGPIPE, SIG_IGN);
 #endif
 
+#ifdef __USE_MINGW_ANSI_STDIO
+    std::printf("mingw ansi stdio: %d\n", __USE_MINGW_ANSI_STDIO);
+#endif
     std::printf("=== %s ===\n", app_name);
     std::printf("source.............. %s\n", source.kind());
     std::printf("remote.............. %s:%d\n", options.remote_ip.c_str(), options.port);
