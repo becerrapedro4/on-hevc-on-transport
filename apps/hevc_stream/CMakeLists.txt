@@ -1,30 +1,15 @@
 cmake_minimum_required(VERSION 3.20)
 
-# HEVC over ON transport: reference sender and receiver
+# HEVC over ON transport: reference sender and receiver.
+#
+# Both are thin entry points: capture sources, the encode/send pipeline and the
+# shared helpers live in apps/common (on_app_common).
 
-add_executable(on_hevc_sender
-    sender.cpp
-    camera_source.cpp
-)
-target_link_libraries(on_hevc_sender PRIVATE on_core on_codec)
+add_executable(on_hevc_sender sender.cpp)
+target_link_libraries(on_hevc_sender PRIVATE on_app_common)
 
-add_executable(on_hevc_receiver
-    receiver.cpp
-)
-target_link_libraries(on_hevc_receiver PRIVATE on_core on_codec)
-
-# Camera capture: FFmpeg libavdevice/libavformat (DirectShow on Windows, V4L2
-# on Linux). Optional.
-pkg_check_modules(AVDEVICE IMPORTED_TARGET libavdevice libavformat)
-if(AVDEVICE_FOUND)
-    foreach(target on_hevc_sender)
-        target_link_libraries(${target} PRIVATE PkgConfig::AVDEVICE)
-        target_compile_definitions(${target} PRIVATE ON_HAVE_CAMERA=1)
-    endforeach()
-    message(STATUS "HEVC sender: camera capture enabled (libavdevice)")
-else()
-    message(STATUS "HEVC sender: camera capture disabled (libavdevice not found)")
-endif()
+add_executable(on_hevc_receiver receiver.cpp)
+target_link_libraries(on_hevc_receiver PRIVATE on_app_common)
 
 # Video window: SDL2. Optional; without it the receiver runs headless and can
 # still save snapshots/recordings. pkg-config is tried first (Linux, MSYS2,

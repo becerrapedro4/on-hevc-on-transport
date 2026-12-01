@@ -8,9 +8,17 @@ option(BUILD_ON_ROUTER "Build ON Router application" OFF)
 option(BUILD_ON_RECORDER "Build ON Recorder application" OFF)
 option(BUILD_ON_CONTROL "Build ON Control application" OFF)
 option(BUILD_ON_DIAGNOSTICS "Build ON Diagnostics application" OFF)
+option(BUILD_ON_CAPTURE "Build ON Desktop Capture (on_capture)" ON)
+
+# Shared suite code: capture sources, frame sources and the sender pipeline.
+add_subdirectory(common)
 
 if(ON_HEVC_STREAM)
     add_subdirectory(hevc_stream)
+endif()
+
+if(BUILD_ON_CAPTURE)
+    add_subdirectory(capture)
 endif()
 
 if(BUILD_ON_STUDIO AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/studio/CMakeLists.txt")

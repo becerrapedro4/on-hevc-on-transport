@@ -50,7 +50,7 @@ jobs:
         run: |
           set -e
           mkdir -p dist/windows
-          find build-ci -name 'on_hevc_*.exe' -exec cp -v {} dist/windows/ \;
+          find build-ci -name 'on_*.exe' -exec cp -v {} dist/windows/ \;
 
           # Recursive: a copied DLL pulls in its own MinGW runtime DLLs.
           copy_deps() {
@@ -88,7 +88,7 @@ jobs:
           mkdir -p "$rundir"
           cp -a dist/windows/. "$rundir/"
           cd "$rundir"
-          for exe in on_hevc_sender.exe on_hevc_receiver.exe; do
+          for exe in on_hevc_sender.exe on_hevc_receiver.exe on_capture.exe; do
             echo "== $exe"
             if ! PATH=/usr/bin timeout 60 ./"$exe" --help > "./$exe.help.txt" 2>&1; then
               cat "./$exe.help.txt"

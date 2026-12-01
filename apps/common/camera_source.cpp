@@ -5,7 +5,7 @@
 #include <cstring>
 #include <iostream>
 
-#ifdef ON_HAVE_CAMERA
+#ifdef ON_HAVE_AVDEVICE
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavdevice/avdevice.h>
@@ -18,7 +18,7 @@ extern "C" {
 
 namespace on {
 
-#ifdef ON_HAVE_CAMERA
+#ifdef ON_HAVE_AVDEVICE
 
 struct CameraSource::Impl {
     AVFormatContext* format = nullptr;
@@ -172,7 +172,7 @@ void CameraSource::close() {
     impl_ = nullptr;
 }
 
-#else  // !ON_HAVE_CAMERA
+#else  // !ON_HAVE_AVDEVICE
 
 struct CameraSource::Impl {};
 

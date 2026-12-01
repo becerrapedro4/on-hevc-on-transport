@@ -27,7 +27,9 @@ pero **no se ejecutó en este entorno** (una sola máquina virtual).
 | `apps/hevc_stream/sender.cpp` | Emisor: captura → cola acotada → encode → fragmentación → ON UDP, con métricas. |
 | `apps/hevc_stream/receiver.cpp` | Receptor: ON UDP → reensamblado → decode → ventana SDL2 / snapshots / volcado del bitstream. |
 | `apps/hevc_stream/test_pattern.h` | Fuente de prueba 1080p con movimiento real (barras, caja en movimiento, damero, barra de progreso). |
-| `apps/hevc_stream/camera_source.{h,cpp}` | Captura de cámara vía libavdevice (DirectShow en Windows, V4L2 en Linux). |
+| `apps/common/` | Librería compartida de la suite (`on_app_common`): `capture_source` (pantalla/ventana/cámara vía libavdevice), `sender_pipeline` (captura → encode → fragmentado → ON, heartbeat y métricas) y las fuentes de frames. |
+| `apps/capture/main.cpp` | ON Desktop Capture (`on_capture`): pantalla completa, región, ventana o cámara. |
+| `apps/common/camera_source.{h,cpp}` | Captura de cámara vía libavdevice (DirectShow en Windows, V4L2 en Linux). |
 | `apps/hevc_stream/metrics.h` | Medidores de tasa (FPS) y media exponencial (latencias/RTT). |
 | `evidence/` | Logs, frames decodificados y bitstream HEVC capturado a la salida del transporte. |
 
@@ -143,6 +145,26 @@ Abrir el puerto 5000/UDP en el firewall del receptor
 (Windows: `New-NetFirewallRule -DisplayName "ON HEVC" -Direction Inbound -Protocol UDP -LocalPort 5000 -Action Allow`).
 El emisor usa un puerto local efímero; el receptor responde los heartbeats a la dirección de
 origen, así que el RTT se mide en ambos sentidos sin configuración extra.
+
+### Pantalla y ventanas (`on_capture`)
+
+`on_capture` es el equivalente ON a Desktop Capture: envía pantalla, ventana o cámara con
+el mismo pipeline verificado del emisor.
+
+```bash
+./on_capture --source screen --remote 192.168.1.20 --port 5000
+./on_capture --source screen:1920,0,1920,1080 --fps 30 --bitrate 6000000 --remote 192.168.1.20
+./on_capture --source "window:Notepad" --remote 192.168.1.20
+./on_capture --list          # dispositivos de captura que reporta FFmpeg
+```
+
+- Windows: `screen` = escritorio completo (gdigrab), `screen:x,y,w,h` = región,
+  `window:<título>` = ventana por título, `camera:<nombre>` = DirectShow.
+- Linux: `screen` = `$DISPLAY` vía x11grab, `screen:x,y,w,h` = región; la captura de ventana
+  no está soportada (ffmpeg no la expone de forma estable).
+- macOS: `screen` vía avfoundation; tampoco hay captura de ventana.
+- Si el build no encontró libavdevice, `--help` y `--list` funcionan y el envío falla con un
+  mensaje explícito en vez de fingir captura.
 
 ### Cámara
 
