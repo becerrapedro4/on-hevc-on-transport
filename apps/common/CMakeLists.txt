@@ -6,7 +6,6 @@
 # their command line.
 
 add_library(on_app_common STATIC
-    camera_source.cpp
     capture_source.cpp
     sender_pipeline.cpp
 )

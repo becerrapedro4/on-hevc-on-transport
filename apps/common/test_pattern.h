@@ -16,10 +16,6 @@
 
 namespace on {
 
-inline uint8_t clamp_u8(int v) {
-    return static_cast<uint8_t>(v < 0 ? 0 : (v > 255 ? 255 : v));
-}
-
 class TestPatternSource {
 public:
     TestPatternSource(int width, int height)
@@ -41,13 +37,6 @@ public:
         std::memcpy(out.data(), y_.data(), y_.size());
         std::memcpy(out.data() + y_.size(), u_.data(), u_.size());
         std::memcpy(out.data() + y_.size() + u_.size(), v_.data(), v_.size());
-    }
-
-    void generate_into(uint64_t index, uint8_t* dst) {
-        rebuild(index);
-        std::memcpy(dst, y_.data(), y_.size());
-        std::memcpy(dst + y_.size(), u_.data(), u_.size());
-        std::memcpy(dst + y_.size() + u_.size(), v_.data(), v_.size());
     }
 
 private:

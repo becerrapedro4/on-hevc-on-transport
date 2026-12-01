@@ -17,6 +17,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iomanip>
+#include <sstream>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -574,8 +576,8 @@ int main(int argc, char** argv) {
         }
 
         if (now - last_stats_ms >= opt.stats_ms) {
-            const double rx_fps = rx_rate.tick(now, opt.stats_ms);
-            const double dec_fps = decode_rate.tick(now, opt.stats_ms);
+            const double rx_fps = rx_rate.tick(now);
+            const double dec_fps = decode_rate.tick(now);
             const double bitrate = static_cast<double>(bytes_received - last_bytes) * 8.0 *
                                    1000.0 / static_cast<double>(now - last_stats_ms);
             const double loss =
@@ -583,17 +585,20 @@ int main(int argc, char** argv) {
                     ? 100.0 * (1.0 - static_cast<double>(fragments_received) /
                                          static_cast<double>(fragments_expected))
                     : 0.0;
-            std::printf(
-                "[RX] rx %.1f fps | dec %.1f fps | %.2f Mbps | dec %.1f ms | rtt %.2f ms | "
-                "loss %.2f%% (%llu/%llu frags) | incomplete %llu | dup %llu | frames %llu/%llu\n",
-                rx_fps, dec_fps, bitrate / 1e6, decode_latency.value(), rtt.value(),
-                loss,
-                static_cast<unsigned long long>(fragments_received),
-                static_cast<unsigned long long>(fragments_expected),
-                static_cast<unsigned long long>(frames_incomplete),
-                static_cast<unsigned long long>(duplicates),
-                static_cast<unsigned long long>(frames_completed),
-                static_cast<unsigned long long>(frames_started));
+            std::ostringstream rx_stats;
+            rx_stats << "[RX] rx " << std::fixed << std::setprecision(1) << rx_fps
+                     << " fps | dec " << dec_fps << " fps | " << std::setprecision(2)
+                     << bitrate / 1e6 << " Mbps | dec " << std::setprecision(1)
+                     << decode_latency.value() << " ms | rtt " << std::setprecision(2)
+                     << rtt.value() << " ms | loss " << std::setprecision(2) << loss
+                     << "% (" << static_cast<unsigned long long>(fragments_received)
+                     << "/" << static_cast<unsigned long long>(fragments_expected)
+                     << " frags) | incomplete "
+                     << static_cast<unsigned long long>(frames_incomplete)
+                     << " | dup " << static_cast<unsigned long long>(duplicates)
+                     << " | frames " << static_cast<unsigned long long>(frames_completed)
+                     << "/" << static_cast<unsigned long long>(frames_started) << "\n";
+            std::fputs(rx_stats.str().c_str(), stdout);
             std::fflush(stdout);
             last_stats_ms = now;
             last_bytes = bytes_received;
@@ -614,23 +619,47 @@ int main(int argc, char** argv) {
             : 0.0;
 
     std::printf("\n=== Receiver summary ===\n");
-    std::printf("elapsed............... %.3f s\n", elapsed_s);
+    {
+        std::ostringstream line;
+        line << "elapsed............... " << std::fixed << std::setprecision(3) << elapsed_s
+             << " s\n";
+        std::fputs(line.str().c_str(), stdout);
+    }
     std::printf("frames started........ %llu\n", static_cast<unsigned long long>(frames_started));
     std::printf("frames completed...... %llu\n", static_cast<unsigned long long>(frames_completed));
     std::printf("frames decoded........ %llu\n", static_cast<unsigned long long>(frames_decoded));
     std::printf("incomplete frames..... %llu\n", static_cast<unsigned long long>(frames_incomplete));
     std::printf("decode failures....... %llu\n", static_cast<unsigned long long>(decode_failures));
-    std::printf("fragments............. %llu / %llu (loss %.2f%%)\n",
-                static_cast<unsigned long long>(fragments_received),
-                static_cast<unsigned long long>(fragments_expected), loss);
+    {
+        std::ostringstream line;
+        line << "fragments............. "
+             << static_cast<unsigned long long>(fragments_received) << " / "
+             << static_cast<unsigned long long>(fragments_expected) << " (loss "
+             << std::fixed << std::setprecision(2) << loss << "%)\n";
+        std::fputs(line.str().c_str(), stdout);
+    }
     std::printf("duplicate fragments... %llu\n", static_cast<unsigned long long>(duplicates));
     std::printf("malformed packets..... %llu\n", static_cast<unsigned long long>(malformed));
     std::printf("bytes received........ %llu\n", static_cast<unsigned long long>(bytes_received));
-    std::printf("average bitrate....... %.3f Mbps\n",
-                elapsed_s > 0 ? bytes_received * 8.0 / elapsed_s / 1e6 : 0.0);
-    std::printf("decode latency (avg).. %.2f ms\n", decode_latency.value());
-    std::printf("RTT (avg, %llu probes) %.3f ms\n",
-                static_cast<unsigned long long>(rtt.samples()), rtt.value());
+    {
+        std::ostringstream line;
+        line << "average bitrate....... " << std::fixed << std::setprecision(3)
+             << (elapsed_s > 0 ? bytes_received * 8.0 / elapsed_s / 1e6 : 0.0)
+             << " Mbps\n";
+        std::fputs(line.str().c_str(), stdout);
+    }
+    {
+        std::ostringstream line;
+        line << "decode latency (avg).. " << std::fixed << std::setprecision(2)
+             << decode_latency.value() << " ms\n";
+        std::fputs(line.str().c_str(), stdout);
+    }
+    {
+        std::ostringstream line;
+        line << "RTT (avg, " << static_cast<unsigned long long>(rtt.samples())
+             << " probes) " << std::fixed << std::setprecision(3) << rtt.value() << " ms\n";
+        std::fputs(line.str().c_str(), stdout);
+    }
     std::printf("HEVC access units..... %llu (%llu bytes written to %s)\n",
                 static_cast<unsigned long long>(hevc_units),
                 static_cast<unsigned long long>(hevc_bytes),

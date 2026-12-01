@@ -30,19 +30,12 @@ public:
     bool read(std::vector<uint8_t>& i420, int64_t* timestamp_ms);
     void close();
 
-    const std::string& description() const { return description_; }
-
-    static bool available();
     // Devices known to FFmpeg for this platform's capture backend.
     static std::vector<std::string> list_devices(std::string* error);
 
 private:
     struct Impl;
     Impl* impl_ = nullptr;
-    std::string description_;
 };
-
-// True when spec describes a screen or window capture (not a camera).
-bool is_desktop_spec(const std::string& spec);
 
 }  // namespace on

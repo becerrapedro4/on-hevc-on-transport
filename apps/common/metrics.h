@@ -15,13 +15,12 @@ class RateMeter {
 public:
     void add(uint64_t n = 1) { count_ += n; }
 
-    double tick(int64_t now_ms, int64_t interval_ms) {
+    double tick(int64_t now_ms) {
         double rate = 0.0;
         if (window_start_ != 0 && now_ms > window_start_) {
             rate = static_cast<double>(count_) * 1000.0 /
                    static_cast<double>(now_ms - window_start_);
         }
-        (void)interval_ms;
         count_ = 0;
         window_start_ = now_ms;
         return rate;
@@ -56,9 +55,5 @@ private:
     double value_ = 0.0;
     uint64_t samples_ = 0;
 };
-
-inline void print_separator() {
-    std::printf("--------------------------------------------------------------------------------\n");
-}
 
 }  // namespace on

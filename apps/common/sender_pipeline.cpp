@@ -14,7 +14,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <iomanip>
 #include <mutex>
+#include <sstream>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -394,7 +396,7 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
 
         if (steady_ms() - last_stats_ms >= options.stats_ms) {
             const int64_t stamp = steady_ms();
-            const double encode_fps = encode_rate.tick(stamp, options.stats_ms);
+            const double encode_fps = encode_rate.tick(stamp);
             const double bitrate = static_cast<double>(bytes_sent - last_bytes) * 8.0 *
                                    1000.0 / static_cast<double>(stamp - last_stats_ms);
             const double captured_fps = static_cast<double>(captured.load() - last_captured) *
@@ -404,14 +406,18 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
                 std::lock_guard<std::mutex> lock(control_mutex);
                 rtt_now = rtt.value();
             }
-            std::printf(
-                "[TX] cap %.1f fps | enc %.1f fps | %.2f Mbps | enc %.1f ms | rtt %.2f ms "
-                "| frames %llu | frags %llu | enc-drop %llu | cap-drop %llu\n",
-                captured_fps, encode_fps, bitrate / 1e6, encode_latency.value(), rtt_now,
-                static_cast<unsigned long long>(frames_encoded),
-                static_cast<unsigned long long>(fragments_sent),
-                static_cast<unsigned long long>(frames_skipped),
-                static_cast<unsigned long long>(queue.dropped()));
+            std::ostringstream tx_stats;
+            tx_stats << "[TX] cap " << std::fixed << std::setprecision(1) << captured_fps
+                     << " fps | enc " << encode_fps << " fps | " << std::setprecision(2)
+                     << bitrate / 1e6 << " Mbps | enc " << std::setprecision(1)
+                     << encode_latency.value() << " ms | rtt " << std::setprecision(2)
+                     << rtt_now << " ms | frames "
+                     << static_cast<unsigned long long>(frames_encoded)
+                     << " | frags " << static_cast<unsigned long long>(fragments_sent)
+                     << " | enc-drop " << static_cast<unsigned long long>(frames_skipped)
+                     << " | cap-drop " << static_cast<unsigned long long>(queue.dropped())
+                     << "\n";
+            std::fputs(tx_stats.str().c_str(), stdout);
             std::fflush(stdout);
             last_stats_ms = stamp;
             last_bytes = bytes_sent;
@@ -426,7 +432,12 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
 
     const double elapsed_s = static_cast<double>(steady_ms() - start_ms) / 1000.0;
     std::printf("\n=== %s summary ===\n", app_name);
-    std::printf("elapsed............... %.3f s\n", elapsed_s);
+    {
+        std::ostringstream line;
+        line << "elapsed............... " << std::fixed << std::setprecision(3) << elapsed_s
+             << " s\n";
+        std::fputs(line.str().c_str(), stdout);
+    }
     std::printf("frames captured....... %llu\n",
                 static_cast<unsigned long long>(captured.load()));
     std::printf("frames encoded........ %llu\n",
@@ -435,15 +446,33 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
                 static_cast<unsigned long long>(frames_skipped));
     std::printf("keyframes............. %llu\n",
                 static_cast<unsigned long long>(keyframes));
-    std::printf("HEVC bytes sent....... %llu (%.3f MiB)\n",
-                static_cast<unsigned long long>(bytes_sent), bytes_sent / 1048576.0);
+    {
+        std::ostringstream line;
+        line << "HEVC bytes sent....... " << static_cast<unsigned long long>(bytes_sent)
+             << " (" << std::fixed << std::setprecision(3) << bytes_sent / 1048576.0
+             << " MiB)\n";
+        std::fputs(line.str().c_str(), stdout);
+    }
     std::printf("ON fragments sent..... %llu\n",
                 static_cast<unsigned long long>(fragments_sent));
-    std::printf("average bitrate....... %.3f Mbps\n",
-                elapsed_s > 0 ? bytes_sent * 8.0 / elapsed_s / 1e6 : 0.0);
-    std::printf("encode latency (avg).. %.2f ms\n", encode_latency.value());
-    std::printf("RTT (avg, %llu probes) %.3f ms\n",
-                static_cast<unsigned long long>(rtt.samples()), rtt.value());
+    {
+        std::ostringstream line;
+        line << "average bitrate....... " << std::fixed << std::setprecision(3)
+             << (elapsed_s > 0 ? bytes_sent * 8.0 / elapsed_s / 1e6 : 0.0) << " Mbps\n";
+        std::fputs(line.str().c_str(), stdout);
+    }
+    {
+        std::ostringstream line;
+        line << "encode latency (avg).. " << std::fixed << std::setprecision(2)
+             << encode_latency.value() << " ms\n";
+        std::fputs(line.str().c_str(), stdout);
+    }
+    {
+        std::ostringstream line;
+        line << "RTT (avg, " << static_cast<unsigned long long>(rtt.samples())
+             << " probes) " << std::fixed << std::setprecision(3) << rtt.value() << " ms\n";
+        std::fputs(line.str().c_str(), stdout);
+    }
     std::printf("capture drops......... %llu\n",
                 static_cast<unsigned long long>(queue.dropped()));
     std::printf("VPS/SPS/PPS........... %s\n",

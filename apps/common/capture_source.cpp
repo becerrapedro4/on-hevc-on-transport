@@ -91,11 +91,6 @@ Region parse_region(const std::string& text) {
 
 }  // namespace
 
-bool is_desktop_spec(const std::string& spec) {
-    const ParsedSpec parsed = parse_spec(spec);
-    return parsed.kind == "screen" || parsed.kind == "window";
-}
-
 #ifdef ON_HAVE_AVDEVICE
 
 struct CaptureSource::Impl {
@@ -111,8 +106,6 @@ struct CaptureSource::Impl {
 };
 
 CaptureSource::~CaptureSource() { close(); }
-
-bool CaptureSource::available() { return true; }
 
 std::vector<std::string> CaptureSource::list_devices(std::string* error) {
     std::vector<std::string> devices;
@@ -328,7 +321,6 @@ bool CaptureSource::open(const std::string& spec, int width, int height, int fps
     impl->frame = av_frame_alloc();
     impl->packet = av_packet_alloc();
     impl_ = impl;
-    description_ = format_name + " " + filename;
 
     std::cerr << "[capture] opened '" << spec << "' (" << format_name << " " << filename
               << ") " << stream->codecpar->width << "x" << stream->codecpar->height
@@ -391,7 +383,6 @@ void CaptureSource::close() {
     if (impl->format != nullptr) avformat_close_input(&impl->format);
     delete impl;
     impl_ = nullptr;
-    description_.clear();
 }
 
 #else  // !ON_HAVE_AVDEVICE
@@ -399,8 +390,6 @@ void CaptureSource::close() {
 struct CaptureSource::Impl {};
 
 CaptureSource::~CaptureSource() = default;
-
-bool CaptureSource::available() { return false; }
 
 std::vector<std::string> CaptureSource::list_devices(std::string* error) {
     if (error) {
