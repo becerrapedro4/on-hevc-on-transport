@@ -404,10 +404,9 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
                                    1000.0 / static_cast<double>(stamp - last_stats_ms);
             const double captured_fps = static_cast<double>(captured.load() - last_captured) *
                                         1000.0 / static_cast<double>(stamp - last_stats_ms);
-            std::printf("DBG captured=%llu last_captured=%llu stamp=%lld last_stats=%lld diff=%lld\n",
+            std::printf("DBG captured=%llu last_captured=%llu diff=%lld captured_fps=%.6f\n",
                         (unsigned long long)captured.load(), (unsigned long long)last_captured,
-                        (long long)stamp, (long long)last_stats_ms,
-                        (long long)(stamp - last_stats_ms));
+                        (long long)(stamp - last_stats_ms), captured_fps);
             double rtt_now = 0.0;
             {
                 std::lock_guard<std::mutex> lock(control_mutex);
