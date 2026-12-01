@@ -4,7 +4,8 @@
 option(BUILD_ON_STUDIO "Build ON Studio application" OFF)
 option(BUILD_ON_MOBILE "Build ON Mobile application" OFF)
 option(BUILD_ON_MONITOR "Build ON Monitor application" OFF)
-option(BUILD_ON_ROUTER "Build ON Router application" OFF)
+option(BUILD_ON_ROUTER "Build ON Router application" ON)
+option(BUILD_ON_SETTINGS "Build ON Settings Manager (on_settings)" ON)
 option(BUILD_ON_RECORDER "Build ON Recorder application" OFF)
 option(BUILD_ON_CONTROL "Build ON Control application" OFF)
 option(BUILD_ON_DIAGNOSTICS "Build ON Diagnostics application" OFF)
@@ -45,6 +46,10 @@ endif()
 
 if(BUILD_ON_ROUTER AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/router/CMakeLists.txt")
     add_subdirectory(router)
+endif()
+
+if(BUILD_ON_SETTINGS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/settings/CMakeLists.txt")
+    add_subdirectory(settings)
 endif()
 
 if(BUILD_ON_RECORDER AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/recorder/CMakeLists.txt")
