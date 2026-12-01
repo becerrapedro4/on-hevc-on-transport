@@ -3,13 +3,14 @@
 
 option(BUILD_ON_STUDIO "Build ON Studio application" OFF)
 option(BUILD_ON_MOBILE "Build ON Mobile application" OFF)
-option(BUILD_ON_MONITOR "Build ON Monitor application" OFF)
+option(BUILD_ON_MONITOR "Build ON Monitor application" ON)
 option(BUILD_ON_ROUTER "Build ON Router application" ON)
 option(BUILD_ON_SETTINGS "Build ON Settings Manager (on_settings)" ON)
 option(BUILD_ON_RECORDER "Build ON Recorder application" OFF)
 option(BUILD_ON_CONTROL "Build ON Control application" OFF)
 option(BUILD_ON_DIAGNOSTICS "Build ON Diagnostics application" OFF)
 option(BUILD_ON_CAPTURE "Build ON Desktop Capture (on_capture)" ON)
+option(BUILD_ON_VIEWER "Build ON Viewer (on_viewer)" ON)
 option(BUILD_ON_SIGNALGEN "Build ON Signal Generator (on_signalgen)" ON)
 option(BUILD_ON_DISCOVERY "Build ON Discovery Server (on_discovery_server)" ON)
 
@@ -22,6 +23,10 @@ endif()
 
 if(BUILD_ON_CAPTURE)
     add_subdirectory(capture)
+endif()
+
+if(BUILD_ON_VIEWER AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/viewer/CMakeLists.txt")
+    add_subdirectory(viewer)
 endif()
 
 if(BUILD_ON_SIGNALGEN)
