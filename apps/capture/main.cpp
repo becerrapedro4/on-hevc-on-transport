@@ -144,9 +144,6 @@ int main(int argc, char** argv) {
         for (const std::string& device : devices) {
             std::printf("  %s\n", device.c_str());
         }
-        if (!on::CaptureSource::available()) {
-            std::printf("(desktop capture was not compiled in)\n");
-        }
         std::printf("\nUse one with: on_capture --source camera:\"<name>\" --remote <ip>\n");
         return 0;
     }
