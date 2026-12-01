@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.ONMobile" parent="@android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:colorAccent">#FF1E6FD9</item>
+        <item name="android:colorAccent">#FF00FF00</item>
         <item name="android:statusBarColor">#FF0B1B2B</item>
         <item name="android:navigationBarColor">#FF0B1B2B</item>
     </style>

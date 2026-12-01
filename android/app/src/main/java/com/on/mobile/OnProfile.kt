@@ -1,6 +1,8 @@
 package com.on.mobile
 
-/** Video profiles requested for ON Mobile (same targets as the desktop apps). */
+/** Video profiles requested for ON Mobile (same targets as the desktop apps).
+ * Bitrates now include headroom for Opus 48 kHz stereo audio (~128 kbps).
+ */
 enum class OnProfile(
     val label: String,
     val width: Int,
@@ -8,9 +10,9 @@ enum class OnProfile(
     val fps: Int,
     val bitrate: Int
 ) {
-    P720_30("720p30 - 4 Mbps", 1280, 720, 30, 4_000_000),
-    P1080_30("1080p30 - 8 Mbps", 1920, 1080, 30, 8_000_000),
-    P1080_60("1080p60 - 12 Mbps", 1920, 1080, 60, 12_000_000);
+    P720_30("720p30 - 5 Mbps (with audio)", 1280, 720, 30, 5_000_000),
+    P1080_30("1080p30 - 9 Mbps (with audio)", 1920, 1080, 30, 9_000_000),
+    P1080_60("1080p60 - 13 Mbps (with audio)", 1920, 1080, 60, 13_000_000);
 
     override fun toString(): String = label
 
