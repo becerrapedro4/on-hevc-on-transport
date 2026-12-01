@@ -1,9 +1,21 @@
 #pragma once
 
+#include <charconv>
 #include <chrono>
 #include <cstdint>
+#include <string>
 
 namespace on {
+
+// Format a double without going through the C library's variadic printf,
+// which on MinGW misreads a double that is the first variadic argument.
+inline std::string fmt_double(double value, int precision = 6) {
+    char buffer[64];
+    const auto result = std::to_chars(buffer, buffer + sizeof(buffer), value,
+                                     std::chars_format::fixed, precision);
+    *result.ptr = '\0';
+    return std::string(buffer);
+}
 
 inline int64_t steady_ms() {
     using namespace std::chrono;

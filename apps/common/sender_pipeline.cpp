@@ -15,9 +15,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
-#include <iomanip>
 #include <mutex>
-#include <sstream>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -181,9 +179,6 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
     std::signal(SIGPIPE, SIG_IGN);
 #endif
 
-#ifdef __USE_MINGW_ANSI_STDIO
-    std::printf("mingw ansi stdio: %d\n", __USE_MINGW_ANSI_STDIO);
-#endif
     std::printf("=== %s ===\n", app_name);
     std::printf("source.............. %s\n", source.kind());
     std::printf("remote.............. %s:%d\n", options.remote_ip.c_str(), options.port);
@@ -405,27 +400,23 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
                                    1000.0 / static_cast<double>(stamp - last_stats_ms);
             const double captured_fps = static_cast<double>(captured.load() - last_captured) *
                                         1000.0 / static_cast<double>(stamp - last_stats_ms);
-            char buf[64];
-            auto res = std::to_chars(buf, buf + sizeof(buf), captured_fps, std::chars_format::fixed, 6);
-            *res.ptr = '\0';
-            std::printf("DBG captured_fps=%.6f to_chars=%s\n", captured_fps, buf);
             double rtt_now = 0.0;
             {
                 std::lock_guard<std::mutex> lock(control_mutex);
                 rtt_now = rtt.value();
             }
-            std::ostringstream tx_stats;
-            tx_stats << "[TX] cap " << std::fixed << std::setprecision(1) << captured_fps
-                     << " fps | enc " << encode_fps << " fps | " << std::setprecision(2)
-                     << bitrate / 1e6 << " Mbps | enc " << std::setprecision(1)
-                     << encode_latency.value() << " ms | rtt " << std::setprecision(2)
-                     << rtt_now << " ms | frames "
-                     << static_cast<unsigned long long>(frames_encoded)
-                     << " | frags " << static_cast<unsigned long long>(fragments_sent)
-                     << " | enc-drop " << static_cast<unsigned long long>(frames_skipped)
-                     << " | cap-drop " << static_cast<unsigned long long>(queue.dropped())
-                     << "\n";
-            std::fputs(tx_stats.str().c_str(), stdout);
+            std::printf(
+                "[TX] cap %s fps | enc %s fps | %s Mbps | enc %s ms | rtt %s ms "
+                "| frames %llu | frags %llu | enc-drop %llu | cap-drop %llu\n",
+                on::fmt_double(captured_fps, 1).c_str(),
+                on::fmt_double(encode_fps, 1).c_str(),
+                on::fmt_double(bitrate / 1e6, 2).c_str(),
+                on::fmt_double(encode_latency.value(), 1).c_str(),
+                on::fmt_double(rtt_now, 2).c_str(),
+                static_cast<unsigned long long>(frames_encoded),
+                static_cast<unsigned long long>(fragments_sent),
+                static_cast<unsigned long long>(frames_skipped),
+                static_cast<unsigned long long>(queue.dropped()));
             std::fflush(stdout);
             last_stats_ms = stamp;
             last_bytes = bytes_sent;
@@ -440,12 +431,7 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
 
     const double elapsed_s = static_cast<double>(steady_ms() - start_ms) / 1000.0;
     std::printf("\n=== %s summary ===\n", app_name);
-    {
-        std::ostringstream line;
-        line << "elapsed............... " << std::fixed << std::setprecision(3) << elapsed_s
-             << " s\n";
-        std::fputs(line.str().c_str(), stdout);
-    }
+    std::printf("elapsed............... %s s\n", fmt_double(elapsed_s, 3).c_str());
     std::printf("frames captured....... %llu\n",
                 static_cast<unsigned long long>(captured.load()));
     std::printf("frames encoded........ %llu\n",
@@ -454,33 +440,18 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
                 static_cast<unsigned long long>(frames_skipped));
     std::printf("keyframes............. %llu\n",
                 static_cast<unsigned long long>(keyframes));
-    {
-        std::ostringstream line;
-        line << "HEVC bytes sent....... " << static_cast<unsigned long long>(bytes_sent)
-             << " (" << std::fixed << std::setprecision(3) << bytes_sent / 1048576.0
-             << " MiB)\n";
-        std::fputs(line.str().c_str(), stdout);
-    }
+    std::printf("HEVC bytes sent....... %llu (%s MiB)\n",
+                static_cast<unsigned long long>(bytes_sent),
+                fmt_double(bytes_sent / 1048576.0, 3).c_str());
     std::printf("ON fragments sent..... %llu\n",
                 static_cast<unsigned long long>(fragments_sent));
-    {
-        std::ostringstream line;
-        line << "average bitrate....... " << std::fixed << std::setprecision(3)
-             << (elapsed_s > 0 ? bytes_sent * 8.0 / elapsed_s / 1e6 : 0.0) << " Mbps\n";
-        std::fputs(line.str().c_str(), stdout);
-    }
-    {
-        std::ostringstream line;
-        line << "encode latency (avg).. " << std::fixed << std::setprecision(2)
-             << encode_latency.value() << " ms\n";
-        std::fputs(line.str().c_str(), stdout);
-    }
-    {
-        std::ostringstream line;
-        line << "RTT (avg, " << static_cast<unsigned long long>(rtt.samples())
-             << " probes) " << std::fixed << std::setprecision(3) << rtt.value() << " ms\n";
-        std::fputs(line.str().c_str(), stdout);
-    }
+    std::printf("average bitrate....... %s Mbps\n",
+                fmt_double(elapsed_s > 0 ? bytes_sent * 8.0 / elapsed_s / 1e6 : 0.0, 3).c_str());
+    std::printf("encode latency (avg).. %s ms\n",
+                fmt_double(encode_latency.value(), 2).c_str());
+    std::printf("RTT (avg, %llu probes) %s ms\n",
+                static_cast<unsigned long long>(rtt.samples()),
+                fmt_double(rtt.value(), 3).c_str());
     std::printf("capture drops......... %llu\n",
                 static_cast<unsigned long long>(queue.dropped()));
     std::printf("VPS/SPS/PPS........... %s\n",
