@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <charconv>
 #include <chrono>
 #include <condition_variable>
 #include <csignal>
@@ -404,11 +405,10 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
                                    1000.0 / static_cast<double>(stamp - last_stats_ms);
             const double captured_fps = static_cast<double>(captured.load() - last_captured) *
                                         1000.0 / static_cast<double>(stamp - last_stats_ms);
-            const long long dbg_int = (long long)(captured.load() - last_captured) * 1000 / (long long)(stamp - last_stats_ms);
-            std::printf("DBG captured=%llu last=%llu diff=%lld int_fps=%lld captured_fps=%.6f str=%s\n",
-                        (unsigned long long)captured.load(), (unsigned long long)last_captured,
-                        (long long)(stamp - last_stats_ms), dbg_int, captured_fps,
-                        std::to_string(captured_fps).c_str());
+            char buf[64];
+            auto res = std::to_chars(buf, buf + sizeof(buf), captured_fps, std::chars_format::fixed, 6);
+            *res.ptr = '\0';
+            std::printf("DBG captured_fps=%.6f to_chars=%s\n", captured_fps, buf);
             double rtt_now = 0.0;
             {
                 std::lock_guard<std::mutex> lock(control_mutex);
