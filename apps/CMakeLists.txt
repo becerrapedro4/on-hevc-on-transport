@@ -73,3 +73,24 @@ endif()
 if(BUILD_ON_DIAGNOSTICS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/diagnostics/CMakeLists.txt")
     add_subdirectory(diagnostics)
 endif()
+
+# Embed the suite icon into every Windows executable.
+if(WIN32)
+    set(ON_ICON_RC "${CMAKE_CURRENT_SOURCE_DIR}/../assets/icon.rc")
+    foreach(_on_exe
+        on_capture
+        on_discovery_server
+        on_hevc_sender
+        on_hevc_receiver
+        on_monitor
+        on_router
+        on_settings
+        on_signalgen
+        on_viewer
+        on_virtualcam
+    )
+        if(TARGET ${_on_exe})
+            target_sources(${_on_exe} PRIVATE ${ON_ICON_RC})
+        endif()
+    endforeach()
+endif()
