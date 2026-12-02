@@ -1,0 +1,51 @@
+=== ON HEVC Receiver ===
+listening........... UDP 0.0.0.0:5000 (ON v1, LAN profile)
+frame expiry........ 100 ms
+display............. SDL2 window disabled
+sources............. keys 1-9 select, 0 = newest; stdin accepts "select <ip:port>"
+[HEVC] decoder: hevc (software, low latency)
+waiting for HEVC over ON...
+[SOURCES] none
+[RX] rx 0.0 fps | dec 0.0 fps | 0.00 Mbps | dec 0.0 ms | rtt 0.00 ms | loss 0.00% (0/0 frags) | incomplete 0 | dup 0 | frames 0/0 | source (auto)
+[SOURCES] none
+[RX] rx 0.0 fps | dec 0.0 fps | 0.00 Mbps | dec 0.0 ms | rtt 0.00 ms | loss 0.00% (0/0 frags) | incomplete 0 | dup 0 | frames 0/0 | source (auto)
+[SRC] nuevo emisor 127.0.0.1:58075 (1 en total)
+[rx] first DATA packet from 127.0.0.1:58075
+[SOURCES] 127.0.0.1:58075|12.6|0.43|1
+[RX] rx 11.9 fps | dec 11.9 fps | 0.41 Mbps | dec 1.0 ms | rtt 0.00 ms | loss 0.00% (52/52 frags) | incomplete 0 | dup 0 | frames 12/12 | source 127.0.0.1:58075
+[SOURCES] 127.0.0.1:58075|15.0|0.40|1
+[RX] rx 15.0 fps | dec 15.0 fps | 0.40 Mbps | dec 0.0 ms | rtt 0.00 ms | loss 0.00% (106/106 frags) | incomplete 0 | dup 0 | frames 27/27 | source 127.0.0.1:58075
+[SOURCES] 127.0.0.1:58075|14.7|0.48|1
+[RX] rx 14.7 fps | dec 14.7 fps | 0.48 Mbps | dec 1.0 ms | rtt 0.00 ms | loss 0.00% (168/168 frags) | incomplete 0 | dup 0 | frames 42/42 | source 127.0.0.1:58075
+[SOURCES] 127.0.0.1:58075|15.0|0.45|1
+[RX] rx 15.0 fps | dec 15.0 fps | 0.45 Mbps | dec 0.0 ms | rtt 0.00 ms | loss 0.00% (224/224 frags) | incomplete 0 | dup 0 | frames 57/57 | source 127.0.0.1:58075
+[SOURCES] 127.0.0.1:58075|15.0|0.50|1
+[RX] rx 15.0 fps | dec 15.0 fps | 0.50 Mbps | dec 0.8 ms | rtt 0.00 ms | loss 0.00% (286/286 frags) | incomplete 0 | dup 0 | frames 72/72 | source 127.0.0.1:58075
+[SOURCES] 127.0.0.1:58075|15.0|0.46|1
+[RX] rx 15.0 fps | dec 15.0 fps | 0.46 Mbps | dec 0.0 ms | rtt 0.80 ms | loss 0.00% (343/343 frags) | incomplete 0 | dup 0 | frames 87/87 | source 127.0.0.1:58075
+[SOURCES] 127.0.0.1:58075|14.7|0.54|1
+[RX] rx 14.7 fps | dec 14.7 fps | 0.54 Mbps | dec 0.2 ms | rtt 0.16 ms | loss 0.00% (407/407 frags) | incomplete 0 | dup 0 | frames 102/102 | source 127.0.0.1:58075
+[SOURCES] 127.0.0.1:58075|15.0|0.53|1
+[RX] rx 15.0 fps | dec 15.0 fps | 0.53 Mbps | dec 1.0 ms | rtt 0.83 ms | loss 0.00% (470/470 frags) | incomplete 0 | dup 0 | frames 117/117 | source 127.0.0.1:58075
+
+=== Receiver summary ===
+elapsed............... 10.097 s
+frames started........ 117
+frames completed...... 117
+frames decoded........ 117
+incomplete frames..... 0
+decode failures....... 0
+fragments............. 470 / 470 (loss 0.00%)
+duplicate fragments... 0
+malformed packets..... 0
+bytes received........ 472987
+sources seen.......... 1
+source switches....... 0
+  127.0.0.1:58075        decoded 117, dropped 0, 472987 bytes
+average bitrate....... 0.375 Mbps
+decode latency (avg).. 0.99 ms
+RTT (avg, 8 probes) 0.832 ms
+HEVC access units..... 0 (0 bytes written to -)
+VPS/SPS/PPS in stream. 0 / 0 / 0
+snapshots written..... 0
+window................ headless
