@@ -1,6 +1,6 @@
 # PENDIENTE — estado del repo `on-hevc-on-transport`
 
-Última verificación: commit `d693d6d` en `main` (run CI `46993145192`: jobs Windows y Android verdes).
+Última verificación: commit `dd15d58` en `main` (run CI `46994951981`: jobs Windows y Android verdes).
 
 ## Subido y verificado (SHA-1 de blob remoto == `git hash-object` local)
 
@@ -12,7 +12,7 @@
 - Evidencia: `received.h265`, `received_decoded.mp4`, `received_over_on.mp4`, `sender.log`, `receiver.log`, 6 snapshots + `contact_sheet.jpg`
 - Core, codec, integrations, sdk, servers, tests, tools, audio, CMakeLists
 - Multi-fuente en `receiver.cpp`, cableado completo de `apps/suite/main.cpp`, ON Webcam en `virtual_camera_sink.cpp`, `third_party/softcam` + `audio/include`, Android broadcast, workflow CI con MSBuild vía `vswhere` (pwsh)
-- Fase 1A: buffer acotado 32 frames + NACK por hueco + FEC XOR en sender/receiver, inyección `--loss` (Prototipada, compilada en CI, sin validación con pérdida real)
+- Fase 1A: buffer acotado 32 frames + NACK por hueco + FEC XOR en sender/receiver, inyección `--loss`. Validado localmente: 1% loss → 0 incompletos; 5% loss → 0 incompletos tras tuning per-frame NACK. Test automatizado `scripts/loss_injection_test.sh` + paso CI. Doc `docs/FEC_WIRE_FORMAT.md`.
 
 ## No subido a propósito
 

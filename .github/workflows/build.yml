@@ -145,6 +145,12 @@ jobs:
             head -3 "./$exe.help.txt"
           done
 
+      - name: Loss injection test (Fase 1A)
+        run: |
+          set -e
+          chmod +x scripts/loss_injection_test.sh
+          DIR="$PWD/dist/windows" scripts/loss_injection_test.sh --loss 1 --loss 5 --frames 60
+
       - name: Upload Windows executables
         uses: actions/upload-artifact@v4
         with:
