@@ -27,14 +27,20 @@ on_virtualcam --list                                         # list devices
   `v4l2loopback-dkms` and root). No ON-side driver code is needed beyond the
   feeder; the kernel module is the OS driver.
 
-- **Windows (DirectShow filter)**: the feeder writes I420 frames (with a small
-  width/height/fps header) to a named pipe `\\.\pipe\on_virtualcam`. The
-  installable DirectShow capture source filter `on_virtualcam_ds.dll`
-  (`integrations/virtualcam/windows/`) reads from that pipe and registers as a
-  camera device ("ON Virtual Camera"). Install with `install_virtualcam.ps1`
-  (Administrator, regsvr32). Build the filter with `BUILD_ON_VIRTUALCAM_DS=ON`
-  (requires DirectShow base classes from the Windows SDK). This is a real
-  camera device visible to any DirectShow/Media Foundation consumer.
+- **Windows (Softcam, real device)**: the default Windows backend speaks the
+  sender protocol of [tshino/softcam](https://github.com/tshino/softcam) (MIT):
+  a shared memory block `DirectShow Softcam/SharedMemory` plus the named mutex
+  `DirectShow Softcam/NamedMutex`, with a 24-byte header and a top-down BGR24
+  image. Once Softcam's own `softcam.dll` is installed (it registers the
+  "DirectShow Softcam" video input device), `on_virtualcam` feeds it directly,
+  so the camera appears in Teams, Zoom, OBS, browsers, etc. ON needs neither
+  the DLL at build time nor Visual Studio: the protocol is implemented in
+  `virtual_camera_sink.cpp`. Frames are converted I420 -> BGR24 in place.
+
+- **Windows (fallback named pipe)**: if the Softcam shared memory cannot be
+  created, the feeder writes I420 frames (with a small width/height/fps header)
+  to `\\.\pipe\on_virtualcam` for the optional DirectShow filter in
+  `integrations/virtualcam/windows/`.
 
 - **macOS (CoreMediaIO DAL plugin)**: the feeder writes frames to a POSIX shared
   memory segment `/on_virtualcam`. A CoreMediaIO DAL plugin

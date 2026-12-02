@@ -1,8 +1,10 @@
 #include "virtual_camera_sink.h"
 
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 
 namespace on {
 namespace virtualcam {
@@ -109,6 +111,180 @@ private:
 // ---------------------------------------------------------------------------
 #if defined(_WIN32)
 #include <windows.h>
+
+// ---------------------------------------------------------------------------
+// Softcam (https://github.com/tshino/softcam, MIT) publishes a real DirectShow
+// video input device named "DirectShow Softcam". Its sender protocol is just a
+// shared memory block plus a named mutex, so ON can implement the sender side
+// here: no DLL to link, no Visual Studio, and the camera shows up in every
+// DirectShow application once Softcam itself is installed.
+//
+// Layout (src/softcamcore/FrameBuffer.cpp): a 24-byte header followed by a
+// top-down BGR24 image of width*height*3 bytes.
+// ---------------------------------------------------------------------------
+class SoftcamSink : public Sink {
+public:
+    ~SoftcamSink() override { close(); }
+
+    bool open(const SinkOptions& opts, std::string* error) override {
+        width_ = opts.width & ~3;   // Softcam requires multiples of four
+        height_ = opts.height & ~3;
+        fps_ = opts.fps > 0 ? opts.fps : 30;
+        if (width_ < 4 || height_ < 4) {
+            if (error) *error = "softcam needs at least a 4x4 image";
+            return false;
+        }
+        const size_t image_size = static_cast<size_t>(width_) * height_ * 3;
+        const size_t total = sizeof(Header) + image_size;
+
+        mapping_ = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE,
+                                      static_cast<DWORD>(total >> 32),
+                                      static_cast<DWORD>(total & 0xFFFFFFFFu),
+                                      kSharedMemoryName);
+        const bool created = mapping_ != nullptr;
+        if (mapping_ == nullptr) {
+            mapping_ = OpenFileMappingA(FILE_MAP_READ | FILE_MAP_WRITE, FALSE,
+                                        kSharedMemoryName);
+        }
+        if (mapping_ == nullptr) {
+            if (error) *error = "softcam shared memory unavailable";
+            return false;
+        }
+        view_ = static_cast<uint8_t*>(MapViewOfFile(mapping_, FILE_MAP_READ | FILE_MAP_WRITE,
+                                                    0, 0, total));
+        if (view_ == nullptr) {
+            if (error) *error = "softcam MapViewOfFile failed";
+            close();
+            return false;
+        }
+        mutex_ = CreateMutexA(nullptr, FALSE, kMutexName);
+        bgr_.assign(image_size, 0);
+
+        {
+            Lock lock(mutex_);
+            Header* h = header();
+            if (created) {
+                h->frame_counter = 0;
+                h->connected_min_version = 0;
+            }
+            h->image_offset = static_cast<uint32_t>(sizeof(Header));
+            h->width = static_cast<uint16_t>(width_);
+            h->height = static_cast<uint16_t>(height_);
+            h->framerate = static_cast<float>(fps_);
+            h->is_active = 1;
+            h->sender_heartbeat = 0;
+        }
+        opened_ = true;
+        return true;
+    }
+
+    bool write(const uint8_t* i420, int width, int height, int64_t /*ts*/, std::string* error) override {
+        if (!opened_ || view_ == nullptr) {
+            if (error) *error = "sink not open";
+            return false;
+        }
+        const int w = width < width_ ? width & ~3 : width_;
+        const int h = height < height_ ? height & ~3 : height_;
+        convert(i420, width, height, w, h);
+
+        Lock lock(mutex_);
+        Header* frame = header();
+        frame->image_offset = static_cast<uint32_t>(sizeof(Header));
+        frame->width = static_cast<uint16_t>(w);
+        frame->height = static_cast<uint16_t>(h);
+        frame->framerate = static_cast<float>(fps_);
+        frame->is_active = 1;
+        std::memcpy(view_ + frame->image_offset, bgr_.data(),
+                    static_cast<size_t>(w) * h * 3);
+        ++frame->frame_counter;
+        // The DLL's watchdog expects the sender to keep this ticking, which a
+        // live frame at camera rate does by itself.
+        frame->sender_heartbeat = static_cast<uint8_t>(frame->sender_heartbeat + 1);
+        return true;
+    }
+
+    void close() override {
+        if (view_ != nullptr && mutex_ != nullptr) {
+            Lock lock(mutex_);
+            header()->is_active = 0;
+        }
+        if (view_ != nullptr) {
+            UnmapViewOfFile(view_);
+            view_ = nullptr;
+        }
+        if (mutex_ != nullptr) {
+            CloseHandle(mutex_);
+            mutex_ = nullptr;
+        }
+        if (mapping_ != nullptr) {
+            CloseHandle(mapping_);
+            mapping_ = nullptr;
+        }
+        opened_ = false;
+    }
+
+    const char* backend() const override { return "softcam (DirectShow Softcam)"; }
+
+private:
+    struct Header {
+        uint32_t image_offset;
+        uint16_t width;
+        uint16_t height;
+        float framerate;
+        uint8_t is_active;
+        uint8_t connected_min_version;
+        uint8_t sender_heartbeat;
+        uint8_t receiver_heartbeat;
+        uint64_t frame_counter;
+    };
+    static_assert(sizeof(Header) == 24, "softcam header must match the DLL layout");
+
+    struct Lock {
+        explicit Lock(HANDLE handle) : handle_(handle) {
+            if (handle_ != nullptr) WaitForSingleObject(handle_, INFINITE);
+        }
+        ~Lock() {
+            if (handle_ != nullptr) ReleaseMutex(handle_);
+        }
+        HANDLE handle_;
+    };
+
+    static constexpr const char* kSharedMemoryName = "DirectShow Softcam/SharedMemory";
+    static constexpr const char* kMutexName = "DirectShow Softcam/NamedMutex";
+
+    Header* header() { return reinterpret_cast<Header*>(view_); }
+
+    // I420 (BT.601) -> BGR24, top-down, cropped to w x h.
+    void convert(const uint8_t* i420, int width, int height, int w, int h) {
+        const uint8_t* y_plane = i420;
+        const uint8_t* u_plane = i420 + static_cast<size_t>(width) * height;
+        const uint8_t* v_plane = u_plane + (static_cast<size_t>(width) * height) / 4;
+        for (int row = 0; row < h; ++row) {
+            uint8_t* dst = bgr_.data() + static_cast<size_t>(row) * width_ * 3;
+            const uint8_t* y_row = y_plane + static_cast<size_t>(row) * width;
+            const uint8_t* u_row = u_plane + static_cast<size_t>(row / 2) * (width / 2);
+            const uint8_t* v_row = v_plane + static_cast<size_t>(row / 2) * (width / 2);
+            for (int col = 0; col < w; ++col) {
+                const int c = static_cast<int>(y_row[col]) - 16;
+                const int d = static_cast<int>(u_row[col / 2]) - 128;
+                const int e = static_cast<int>(v_row[col / 2]) - 128;
+                int r = (298 * c + 409 * e + 128) >> 8;
+                int g = (298 * c - 100 * d - 208 * e + 128) >> 8;
+                int b = (298 * c + 516 * d + 128) >> 8;
+                dst[col * 3 + 0] = static_cast<uint8_t>(b < 0 ? 0 : (b > 255 ? 255 : b));
+                dst[col * 3 + 1] = static_cast<uint8_t>(g < 0 ? 0 : (g > 255 ? 255 : g));
+                dst[col * 3 + 2] = static_cast<uint8_t>(r < 0 ? 0 : (r > 255 ? 255 : r));
+            }
+        }
+    }
+
+    int width_ = 0, height_ = 0, fps_ = 30;
+    HANDLE mapping_ = nullptr;
+    HANDLE mutex_ = nullptr;
+    uint8_t* view_ = nullptr;
+    std::vector<uint8_t> bgr_;
+    bool opened_ = false;
+};
 
 class NamedPipeSink : public Sink {
 public:
@@ -349,6 +525,12 @@ std::unique_ptr<Sink> create_sink(const SinkOptions& opts, std::string* error) {
     }
 #endif
 #if defined(_WIN32)
+    {
+        auto s = std::make_unique<SoftcamSink>();
+        std::string e;
+        if (s->open(opts, &e)) return s;
+        if (error) *error = e;
+    }
     {
         auto s = std::make_unique<NamedPipeSink>();
         std::string e;

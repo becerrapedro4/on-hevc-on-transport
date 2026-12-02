@@ -701,13 +701,13 @@ void draw_camera_page(App& app, SDL_Renderer* r) {
     draw_card(r, info);
     draw_label(r, f, "SALIDA", info.x + 22, info.y + 16);
 #if defined(_WIN32)
-    draw_value(r, f, "\\\\.\\pipe\\on_virtualcam", info.x + 22, info.y + 40);
-    draw_pill(r, f, "NAMED PIPE", info.x + 22, info.y + 76);
+    draw_value(r, f, "DirectShow Softcam", info.x + 22, info.y + 40);
+    draw_pill(r, f, "CAMARA DIRECTSHOW", info.x + 22, info.y + 76);
     draw_text(r, f.small,
-              "El feeder nunca se queda esperando: si ninguna aplicacion tiene la",
+              "Instala Softcam (tshino/softcam) una vez y ON alimenta la camara",
               info.x + 22, info.y + 112, kTextFaint);
     draw_text(r, f.small,
-              "camara abierta los frames se descartan y se reintenta la conexion.",
+              "virtual sin ventanas de consola ni DLL propia.",
               info.x + 22, info.y + 130, kTextFaint);
 #else
     draw_value(r, f, "/dev/video10 (v4l2loopback)", info.x + 22, info.y + 40);
