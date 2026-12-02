@@ -1,6 +1,6 @@
 # PENDIENTE — estado del repo `on-hevc-on-transport`
 
-Última verificación: commit `54ffc46` en `main` (run CI `46990190128`: jobs Windows y Android verdes).
+Última verificación: commit `d693d6d` en `main` (run CI `46993145192`: jobs Windows y Android verdes).
 
 ## Subido y verificado (SHA-1 de blob remoto == `git hash-object` local)
 
@@ -12,6 +12,7 @@
 - Evidencia: `received.h265`, `received_decoded.mp4`, `received_over_on.mp4`, `sender.log`, `receiver.log`, 6 snapshots + `contact_sheet.jpg`
 - Core, codec, integrations, sdk, servers, tests, tools, audio, CMakeLists
 - Multi-fuente en `receiver.cpp`, cableado completo de `apps/suite/main.cpp`, ON Webcam en `virtual_camera_sink.cpp`, `third_party/softcam` + `audio/include`, Android broadcast, workflow CI con MSBuild vía `vswhere` (pwsh)
+- Fase 1A: buffer acotado 32 frames + NACK por hueco + FEC XOR en sender/receiver, inyección `--loss` (Prototipada, compilada en CI, sin validación con pérdida real)
 
 ## No subido a propósito
 
@@ -24,7 +25,7 @@
 
 - Subir `on-hevc-on-transport.zip` como release asset si se quiere un descargable único.
 - Validación entre dispositivos reales (nivel 7): no hay hardware de prueba disponible aquí.
-- Cualquier cambio nuevo posterior a `54ffc46`.
+- Cualquier cambio nuevo posterior a `d693d6d`.
 
 ## Notas
 
