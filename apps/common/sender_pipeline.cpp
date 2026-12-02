@@ -32,6 +32,16 @@ struct CapturedFrame {
     int64_t capture_ms = 0;
 };
 
+// Fase 1A: bounded sender buffer of the last 32 frames, used for NACK
+// retransmission. Never grows beyond 32 entries.
+struct SentFrame {
+    uint32_t frame_id = 0;
+    std::vector<uint8_t> bitstream;
+    uint32_t timestamp = 0;
+    bool keyframe = false;
+    int64_t sent_ms = 0;
+};
+
 // Bounded capture queue: keeps the newest frames and drops older ones when the
 // encoder cannot keep up (deterministic latency, no unbounded growth).
 class FrameQueue {
@@ -270,6 +280,10 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
     bool printed_headers = false;
     uint32_t frame_id = 0;
     uint32_t seq_num = 0;
+    std::srand(static_cast<unsigned>(steady_ms()));
+
+    std::deque<SentFrame> sent_frames; // bounded: max 32
+    std::mutex sent_mutex;
     uint32_t ping_seq = 0;
     int64_t last_ping_ms = 0;
     int64_t last_stats_ms = steady_ms();
@@ -306,6 +320,45 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
             Packet packet;
             const int status = endpoint.receive(packet, 100);
             if (status != 1) continue;
+            if (packet.header.type == PacketType::Nack) {
+                // Fase 1A: retransmit the requested frame if still buffered.
+                uint32_t wanted = packet.header.frame_id;
+                SentFrame sf{};
+                bool found = false;
+                {
+                    std::lock_guard<std::mutex> lock(sent_mutex);
+                    for (const auto& e : sent_frames) {
+                        if (e.frame_id == wanted) { sf = e; found = true; break; }
+                    }
+                }
+                if (found && !sf.bitstream.empty()) {
+                    const size_t total = sf.bitstream.size();
+                    const size_t count = (total + kMaxChunk - 1) / kMaxChunk;
+                    for (size_t i = 0; i < count; ++i) {
+                        const size_t offset = i * kMaxChunk;
+                        const size_t chunk = std::min(kMaxChunk, total - offset);
+                        on::FragmentHeader frag;
+                        frag.index = static_cast<uint16_t>(i);
+                        frag.count = static_cast<uint16_t>(count);
+                        frag.frame_size = static_cast<uint32_t>(total);
+                        frag.flags = sf.keyframe ? kFragFlagKeyframe : 0;
+                        auto frag_bytes = serialize_fragment_header(frag);
+                        std::vector<uint8_t> payload(kFragmentHeaderSize + chunk);
+                        std::memcpy(payload.data(), frag_bytes.data(), kFragmentHeaderSize);
+                        std::memcpy(payload.data() + kFragmentHeaderSize,
+                                    sf.bitstream.data() + offset, chunk);
+                        on::Header header;
+                        header.type = PacketType::Data;
+                        header.stream_id = static_cast<uint16_t>(options.stream_id);
+                        header.frame_id = sf.frame_id & 0xFFFFFF;
+                        header.seq_num = seq_num++;
+                        header.timestamp = sf.timestamp;
+                        header.payload_len = static_cast<uint16_t>(payload.size());
+                        endpoint.send(header, payload.data(), payload.size());
+                    }
+                }
+                continue;
+            }
             if (packet.header.type != PacketType::Heartbeat) continue;
             if (packet.payload.size() < 1) continue;
             if (packet.payload[0] == kHeartbeatReply) {
@@ -358,6 +411,12 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
 
             const size_t total = result.bitstream.size();
             const size_t count = (total + kMaxChunk - 1) / kMaxChunk;
+
+            // Fase 1A: FEC grouping (up to 8 fragments per parity)
+            std::vector<std::vector<uint8_t>> fec_group;
+            uint8_t fec_group_number = 0;
+            bool fec_group_started = false;
+
             for (size_t i = 0; i < count; ++i) {
                 const size_t offset = i * kMaxChunk;
                 const size_t chunk = std::min(kMaxChunk, total - offset);
@@ -378,14 +437,84 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
                 header.type = PacketType::Data;
                 header.stream_id = static_cast<uint16_t>(options.stream_id);
                 header.frame_id = frame_id & 0xFFFFFF;
-                header.seq_num = seq_num++;
+                header.seq_num = seq_num; // capture before increment
                 header.timestamp = static_cast<uint32_t>(frame.capture_ms);
                 header.payload_len = static_cast<uint16_t>(payload.size());
 
-                if (!endpoint.send(header, payload.data(), payload.size())) {
-                    std::fprintf(stderr, "[sender] sendto failed\n");
+                // Fase 1A: injected packet loss for testing
+                bool drop = (options.loss_pct > 0) &&
+                            ((std::rand() % 100) < options.loss_pct);
+                if (!drop) {
+                    if (!endpoint.send(header, payload.data(), payload.size())) {
+                        std::fprintf(stderr, "[sender] sendto failed\n");
+                    }
                 }
+                ++seq_num;
                 ++fragments_sent;
+
+                // Accumulate for FEC parity
+                if (options.fec_enabled) {
+                    if (!fec_group_started) {
+                        fec_group_start = header.seq_num;
+                        fec_group_started = true;
+                    }
+                    std::vector<uint8_t> chunk_copy(chunk);
+                    std::memcpy(chunk_copy.data(), result.bitstream.data() + offset, chunk);
+                    chunk_copy.resize(kMaxChunk, 0);
+                    fec_group.push_back(chunk_copy);
+                    if (fec_group.size() >= 8) {
+                        // send parity
+                        std::vector<uint8_t> parity(kMaxChunk, 0);
+                        for (const auto& c : fec_group)
+                            for (size_t b = 0; b < kMaxChunk; ++b) parity[b] ^= c[b];
+                        Header fec_header;
+                        fec_header.type = PacketType::Fec;
+                        fec_header.stream_id = static_cast<uint16_t>(options.stream_id);
+                        fec_header.frame_id = frame_id & 0xFFFFFF;
+                        fec_header.seq_num = seq_num++;
+                        fec_header.timestamp = 0;
+                        fec_header.payload_len = static_cast<uint16_t>(2 + kMaxChunk);
+                        std::vector<uint8_t> fec_payload(2 + kMaxChunk);
+                        fec_payload[0] = fec_group_number++;
+                        fec_payload[1] = static_cast<uint8_t>(fec_group.size());
+                        std::memcpy(fec_payload.data() + 2, parity.data(), kMaxChunk);
+                        endpoint.send(fec_header, fec_payload.data(), fec_payload.size());
+                        fec_group.clear();
+                        fec_group_started = false;
+                    }
+                }
+            }
+            // flush partial FEC group
+            if (options.fec_enabled && !fec_group.empty()) {
+                std::vector<uint8_t> parity(kMaxChunk, 0);
+                for (const auto& c : fec_group)
+                    for (size_t b = 0; b < kMaxChunk; ++b) parity[b] ^= c[b];
+                Header fec_header;
+                fec_header.type = PacketType::Fec;
+                fec_header.stream_id = static_cast<uint16_t>(options.stream_id);
+                fec_header.frame_id = frame_id & 0xFFFFFF;
+                fec_header.seq_num = seq_num++;
+                fec_header.timestamp = 0;
+                fec_header.payload_len = static_cast<uint16_t>(2 + kMaxChunk);
+                std::vector<uint8_t> fec_payload(2 + kMaxChunk);
+                fec_payload[0] = fec_group_number;
+                fec_payload[1] = static_cast<uint8_t>(fec_group.size());
+                std::memcpy(fec_payload.data() + 2, parity.data(), kMaxChunk);
+                endpoint.send(fec_header, fec_payload.data(), fec_payload.size());
+                fec_group.clear();
+            }
+
+            // store in bounded sender buffer
+            {
+                std::lock_guard<std::mutex> lock(sent_mutex);
+                SentFrame sf;
+                sf.frame_id = frame_id & 0xFFFFFF;
+                sf.bitstream = result.bitstream;
+                sf.timestamp = static_cast<uint32_t>(frame.capture_ms);
+                sf.keyframe = result.metadata.is_keyframe;
+                sf.sent_ms = steady_ms();
+                sent_frames.push_back(sf);
+                while (sent_frames.size() > 32) sent_frames.pop_front();
             }
 
             frame_id = (frame_id + 1) & 0xFFFFFF;

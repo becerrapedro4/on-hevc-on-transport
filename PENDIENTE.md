@@ -1,6 +1,6 @@
 # PENDIENTE — estado del repo `on-hevc-on-transport`
 
-Última verificación: commit `bc94c988fd9643a96cb01386d7c7a831a0370f53` en `main`.
+Última verificación: commit `54ffc46` en `main` (run CI `46990190128`: jobs Windows y Android verdes).
 
 ## Subido y verificado (SHA-1 de blob remoto == `git hash-object` local)
 
@@ -11,20 +11,25 @@
 - Prototipos viejos de `apps/`: `sender.cpp`, `receiver.cpp`, `sender_integrated.cpp`, `receiver_integrated.cpp`, `monitor/main.cpp`, `studio/main.cpp`, `diagnostics/main.cpp`
 - Evidencia: `received.h265`, `received_decoded.mp4`, `received_over_on.mp4`, `sender.log`, `receiver.log`, 6 snapshots + `contact_sheet.jpg`
 - Core, codec, integrations, sdk, servers, tests, tools, audio, CMakeLists
+- Multi-fuente en `receiver.cpp`, cableado completo de `apps/suite/main.cpp`, ON Webcam en `virtual_camera_sink.cpp`, `third_party/softcam` + `audio/include`, Android broadcast, workflow CI con MSBuild vía `vswhere` (pwsh)
 
 ## No subido a propósito
 
 - Binarios compilados `apps/*/*_app` (artifacts de build; cubiertos por `.gitignore`).
 - `on-hevc-on-transport.zip` (7 MB, snapshot descargable local, redundante con el repo).
 - Capturas `.yuv` (cubiertas por `.gitignore`).
+- `dist/`, `evidence/ON-Mobile-0.1.0-debug.apk` (artifacts de build local; no commitear).
 
 ## Lo que realmente falta (opcional)
 
 - Subir `on-hevc-on-transport.zip` como release asset si se quiere un descargable único.
-- Cualquier cambio nuevo posterior a `bc94c98`.
+- Validación entre dispositivos reales (nivel 7): no hay hardware de prueba disponible aquí.
+- Cualquier cambio nuevo posterior a `54ffc46`.
 
 ## Notas
 
 - El README referencia `evidence/snapshots/frame_*.jpg`, que ya existen en el repo.
 - `core/session.cpp` no está en `core/CMakeLists.txt` (sólo `transport.cpp` + `on_udp.cpp`); compila igual porque `transport.cpp` no lo incluye directamente. Revisar si debe agregarse al build.
 - Los logs del receptor ya tienen corregidas las dos líneas (`dec ... fps`, `frames 173/173`).
+- CI verde: run `46990190128` — Windows (build + paquete con `on_suite.exe` y `on_webcam.dll`) y Android (APK) success. MSBuild localizado con `vswhere` en pwsh.
+- Árbol limpio salvo artifacts de build locales (no commitear).

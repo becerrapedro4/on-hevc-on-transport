@@ -81,6 +81,8 @@ struct SenderOptions {
     int duration_s = 0;  // 0 = unlimited
     int stats_ms = 1000;
     std::string preset = "ultrafast";
+    int loss_pct = 0;     // Fase 1A: injected packet loss for testing (0..100)
+    bool fec_enabled = true; // Fase 1A: XOR FEC, 1 parity per up-to-8 fragments
 };
 
 // Runs capture -> HEVC encode -> ON fragmentation -> UDP until the source ends,

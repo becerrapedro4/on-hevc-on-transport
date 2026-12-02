@@ -26,6 +26,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <map>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -312,6 +313,13 @@ struct Source {
     uint64_t dropped = 0;
     uint64_t bytes = 0;
     int64_t last_ms = 0;
+    // Fase 1A: NACK tracking per source
+    uint32_t highest_frame_id = 0;
+    bool have_highest = false;
+    std::map<uint32_t, int64_t> pending_nacks; // frame_id -> deadline ms
+    // Fase 1A: FEC parity storage per frame
+    struct FecBlock { uint8_t group = 0; uint8_t size = 0; std::vector<uint8_t> parity; };
+    std::map<uint64_t, std::vector<FecBlock>> fec_blocks; // frame key -> blocks
     double fps = 0.0;
     double mbps = 0.0;
     int64_t window_ms = 0;
@@ -450,6 +458,7 @@ int main(int argc, char** argv) {
                     // A frame that expires is a real loss: count its fragments.
                     fragments_expected += it->second.count;
                     fragments_received += it->second.got;
+                    st.pending_nacks.erase(it->first);
                     st.expired[it->first] = now;
                     it = st.pending.erase(it);
                 } else {
@@ -571,6 +580,25 @@ int main(int argc, char** argv) {
         if (status < 0) break;
         expire_frames(now);
 
+        // Fase 1A: send due NACKs (one per gap)
+        for (auto& src_entry : sources) {
+            Source& st = src_entry.second;
+            if (now - st.last_ms > kSourceIdleMs) continue;
+            for (auto it = st.pending_nacks.begin(); it != st.pending_nacks.end();) {
+                if (now < it->second) { ++it; continue; }
+                on::Header nack_header;
+                nack_header.type = on::PacketType::Nack;
+                nack_header.stream_id = 1;
+                nack_header.frame_id = it->first;
+                if (endpoint.send_to_peer(nack_header, nullptr, 0)) {
+                    it->second = now + 200; // resend at most every 200 ms
+                    ++it;
+                } else {
+                    ++it;
+                }
+            }
+        }
+
         if (status == 1 && endpoint.has_peer() && !endpoint.peer_ip().empty()) {
             static std::string remote_set_ip;
             const std::string ip = endpoint.peer_ip();
@@ -641,7 +669,26 @@ int main(int argc, char** argv) {
                     assembly.have.assign(frag.count, 0);
                     ++frames_started;
                     it = st.pending.emplace(key, std::move(assembly)).first;
-                }
+                    // Fase 1A: detect gaps in frame sequence -> schedule NACKs
+                    if (!st.have_highest) {
+                        st.have_highest = true;
+                        st.highest_frame_id = packet.header.frame_id;
+                    } else if (packet.header.frame_id > st.highest_frame_id + 1) {
+                        const int64_t nack_delay = (rtt.value() > 0.0)
+                            ? std::min(100.0, rtt.value() * 2.0)
+                            : 100.0;
+                        for (uint32_t m = st.highest_frame_id + 1; m < packet.header.frame_id; ++m) {
+                            if (st.pending.find(
+                                    (static_cast<uint64_t>(packet.header.stream_id) << 32) | m) ==
+                                st.pending.end() &&
+                                st.expired.find(m) == st.expired.end()) {
+                                st.pending_nacks[m] = now + static_cast<int64_t>(nack_delay);
+                            }
+                        }
+                        st.highest_frame_id = packet.header.frame_id;
+                    } else if (packet.header.frame_id > st.highest_frame_id) {
+                        st.highest_frame_id = packet.header.frame_id;
+                    }
                 Assembly& assembly = it->second;
                 if (assembly.count != frag.count || assembly.frame_size != frag.frame_size) {
                     ++malformed;
@@ -668,6 +715,7 @@ int main(int argc, char** argv) {
                 st.bytes += chunk;
 
                 if (assembly.got == assembly.count) {
+                    st.pending_nacks.erase(packet.header.frame_id);
                     fragments_expected += assembly.count;
                     fragments_received += assembly.count;
                     Assembly complete = std::move(assembly);
@@ -685,6 +733,75 @@ int main(int argc, char** argv) {
                     if (entry.valid && entry.seq == packet.header.seq_num) {
                         rtt.add(static_cast<double>(on::steady_ms() - entry.sent_ms));
                         entry.valid = false;
+                    }
+                }
+            } else if (packet.header.type == on::PacketType::Fec) {
+                // Fase 1A: store parity and attempt recovery of a single
+                // missing fragment in the corresponding 8-fragment group.
+                if (packet.payload.size() < 2 + on::kMaxChunk) continue;
+                const uint8_t group_index = packet.payload[0];
+                const uint8_t group_size = packet.payload[1];
+                const uint64_t frame_key =
+                    (static_cast<uint64_t>(packet.header.stream_id) << 32) |
+                    packet.header.frame_id;
+                Source::FecBlock block;
+                block.group = group_index;
+                block.size = group_size;
+                block.parity.assign(packet.payload.data() + 2,
+                                    packet.payload.data() + 2 + on::kMaxChunk);
+                st.fec_blocks[frame_key].push_back(block);
+                // attempt recovery if the frame is in progress
+                auto pit = st.pending.find(frame_key);
+                if (pit != st.pending.end()) {
+                    Assembly& assembly = pit->second;
+                    // try each group
+                    bool recovered_any = true;
+                    while (recovered_any) {
+                        recovered_any = false;
+                        for (const auto& fb : st.fec_blocks[frame_key]) {
+                            const size_t start = static_cast<size_t>(fb.group) * 8;
+                            const size_t end = std::min(start + static_cast<size_t>(fb.size),
+                                                        static_cast<size_t>(assembly.count));
+                            // count missing
+                            int missing_idx = -1;
+                            int missing_count = 0;
+                            for (size_t i = start; i < end; ++i) {
+                                if (!assembly.have[i]) {
+                                    missing_idx = static_cast<int>(i);
+                                    ++missing_count;
+                                }
+                            }
+                            if (missing_count != 1) continue;
+                            const size_t offset = static_cast<size_t>(missing_idx) * on::kMaxChunk;
+                            const size_t chunk = std::min(on::kMaxChunk,
+                                                          assembly.frame_size - offset);
+                            std::vector<uint8_t> recovered(chunk, 0);
+                            for (size_t b = 0; b < chunk; ++b) recovered[b] = fb.parity[b];
+                            for (size_t i = start; i < end; ++i) {
+                                if (static_cast<int>(i) == missing_idx) continue;
+                                const size_t off = i * on::kMaxChunk;
+                                const size_t ch = std::min(on::kMaxChunk, assembly.frame_size - off);
+                                for (size_t b = 0; b < chunk && b < ch; ++b) {
+                                    recovered[b] ^= assembly.data[off + b];
+                                }
+                            }
+                            std::memcpy(assembly.data.data() + offset, recovered.data(), chunk);
+                            assembly.have[missing_idx] = 1;
+                            ++assembly.got;
+                            recovered_any = true;
+                            if (assembly.got == assembly.count) {
+                                st.pending_nacks.erase(packet.header.frame_id);
+                                fragments_expected += assembly.count;
+                                fragments_received += assembly.count;
+                                Assembly complete = std::move(assembly);
+                                st.pending.erase(pit);
+                                finish_frame(complete, src_label);
+                                pit = st.pending.end();
+                                break;
+                            }
+                            break;
+                        }
+                        if (pit == st.pending.end()) break;
                     }
                 }
             }

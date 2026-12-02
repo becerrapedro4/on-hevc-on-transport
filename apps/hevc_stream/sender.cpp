@@ -29,6 +29,8 @@ struct Options {
     int duration_s = 0;   // 0 = unlimited
     int stats_ms = 1000;
     std::string preset = "ultrafast";
+    int loss_pct = 0;
+    bool fec_enabled = true;
     std::string camera;   // empty = test pattern
 };
 
@@ -53,6 +55,8 @@ void print_usage(const char* argv0) {
         "                       'video=Integrated Camera' (DirectShow)\n"
         "                       (for screens and windows use on_capture)\n"
         "  --stats-ms <n>       statistics interval (default 1000)\n"
+        "  --loss <pct>         inject packet loss (0-100) for testing\n"
+        "  --no-fec             disable XOR FEC\n"
         "  --help               show this help\n",
         argv0);
 }
@@ -96,6 +100,10 @@ bool parse_args(int argc, char** argv, Options& opt) {
             const char* v = next("--stats-ms"); if (!v) return false; opt.stats_ms = std::atoi(v);
         } else if (arg == "--preset") {
             const char* v = next("--preset"); if (!v) return false; opt.preset = v;
+        } else if (arg == "--loss") {
+            const char* v = next("--loss"); if (!v) return false; opt.loss_pct = std::atoi(v);
+        } else if (arg == "--no-fec") {
+            opt.fec_enabled = false;
         } else if (arg == "--camera") {
             const char* v = next("--camera"); if (!v) return false; opt.camera = v;
         } else {
@@ -137,6 +145,8 @@ int main(int argc, char** argv) {
     sender.duration_s = opt.duration_s;
     sender.stats_ms = opt.stats_ms;
     sender.preset = opt.preset;
+    sender.loss_pct = opt.loss_pct;
+    sender.fec_enabled = opt.fec_enabled;
 
     if (!opt.camera.empty()) {
         on::CaptureFrameSource source("camera:" + opt.camera, opt.width, opt.height, opt.fps);
