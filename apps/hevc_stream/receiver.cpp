@@ -756,8 +756,19 @@ int main(int argc, char** argv) {
                 if (packet.payload.empty()) continue;
                 if (packet.payload[0] == on::kHeartbeatRequest) {
                     on::Header reply = packet.header;
-                    const uint8_t kind = on::kHeartbeatReply;
-                    endpoint.send_to_peer(reply, &kind, 1);
+                    // Fase 1B: report loss to sender for congestion control.
+                    uint32_t loss_x1000 = 0;
+                    if (fragments_expected > 0) {
+                        double loss = 1.0 - static_cast<double>(fragments_received) /
+                                             static_cast<double>(fragments_expected);
+                        if (loss < 0) loss = 0;
+                        if (loss > 1) loss = 1;
+                        loss_x1000 = static_cast<uint32_t>(loss * 1000.0);
+                    }
+                    uint8_t payload[5];
+                    payload[0] = on::kHeartbeatReply;
+                    std::memcpy(payload + 1, &loss_x1000, 4);
+                    endpoint.send_to_peer(reply, payload, 5);
                 } else if (packet.payload[0] == on::kHeartbeatReply) {
                     PingEntry& entry = pings[packet.header.seq_num % 64];
                     if (entry.valid && entry.seq == packet.header.seq_num) {

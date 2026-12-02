@@ -272,6 +272,19 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
     EmaMeter encode_latency;
     EmaMeter rtt;
 
+    // Fase 1B: congestion control + adaptive bitrate (AIMD over RTT/loss)
+    std::atomic<uint32_t> feedback_loss_x1000{0}; // receiver-reported loss * 1000
+    std::atomic<uint64_t> nacks_received{0};
+    double target_bitrate = static_cast<double>(options.bitrate);
+    double min_bitrate = static_cast<double>(options.bitrate) / 4.0;
+    double max_bitrate = static_cast<double>(options.bitrate);
+    double baseline_rtt_ms = 0.0;
+    bool have_baseline = false;
+    int stable_intervals = 0;
+    int skip_mod = 1; // encode every skip_mod-th frame when > 1
+    int skip_counter = 0;
+    uint64_t last_nacks = 0;
+
     uint64_t frames_encoded = 0;
     uint64_t frames_skipped = 0;
     uint64_t fragments_sent = 0;
@@ -279,7 +292,7 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
     uint64_t keyframes = 0;
     bool printed_headers = false;
     uint32_t frame_id = 0;
-    uint32_t seq_num = 0;
+    std::atomic<uint32_t> seq_num{0}; // Fase 1A review F1: avoid data race (encode + control threads)
     std::srand(static_cast<unsigned>(steady_ms()));
 
     std::deque<SentFrame> sent_frames; // bounded: max 32
@@ -321,6 +334,7 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
             const int status = endpoint.receive(packet, 100);
             if (status != 1) continue;
             if (packet.header.type == PacketType::Nack) {
+                nacks_received.fetch_add(1);
                 // Fase 1A: retransmit the requested frame if still buffered.
                 uint32_t wanted = packet.header.frame_id;
                 SentFrame sf{};
@@ -368,6 +382,12 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
                     rtt.add(static_cast<double>(steady_ms() - entry.sent_ms));
                     entry.valid = false;
                 }
+                // Fase 1B: parse receiver-reported loss (payload: kind + uint32 loss*1000)
+                if (packet.payload.size() >= 5) {
+                    uint32_t loss_x1000 = 0;
+                    std::memcpy(&loss_x1000, packet.payload.data() + 1, 4);
+                    feedback_loss_x1000.store(loss_x1000);
+                }
             } else if (packet.payload[0] == kHeartbeatRequest) {
                 Header reply = packet.header;
                 const uint8_t kind = kHeartbeatReply;
@@ -389,6 +409,12 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
             last_ping_ms = now;
         }
         if (!queue.pop(frame)) break;
+
+        // Fase 1B: adaptive frame skipping under congestion.
+        if (skip_mod > 1 && (skip_counter++ % skip_mod) != 0) {
+            ++frames_skipped;
+            continue;
+        }
 
         auto result = encoder->encode(frame.data.data(), frame.data.size());
         if (!result.success) {
@@ -521,16 +547,44 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
 
         if (steady_ms() - last_stats_ms >= options.stats_ms) {
             const int64_t stamp = steady_ms();
-            const double encode_fps = encode_rate.tick(stamp);
-            const double bitrate = static_cast<double>(bytes_sent - last_bytes) * 8.0 *
-                                   1000.0 / static_cast<double>(stamp - last_stats_ms);
-            const double captured_fps = static_cast<double>(captured.load() - last_captured) *
-                                        1000.0 / static_cast<double>(stamp - last_stats_ms);
+            // Fase 1B: congestion evaluation (AIMD)
             double rtt_now = 0.0;
             {
                 std::lock_guard<std::mutex> lock(control_mutex);
                 rtt_now = rtt.value();
             }
+            if (!have_baseline || rtt_now < baseline_rtt_ms) {
+                baseline_rtt_ms = (rtt_now > 0) ? rtt_now : baseline_rtt_ms;
+                have_baseline = (rtt_now > 0);
+            }
+            const double loss = feedback_loss_x1000.load() / 1000.0;
+            const uint64_t nacks_now = nacks_received.load();
+            const uint64_t nacks_delta = nacks_now - last_nacks;
+            last_nacks = nacks_now;
+            bool congested = (loss > 0.02) || (nacks_delta > 0) ||
+                             (have_baseline && rtt_now > baseline_rtt_ms * 1.5);
+            if (congested) {
+                target_bitrate *= 0.8;
+                if (target_bitrate < min_bitrate) target_bitrate = min_bitrate;
+                stable_intervals = 0;
+            } else {
+                ++stable_intervals;
+                if (stable_intervals >= 3) {
+                    target_bitrate *= 1.1;
+                    if (target_bitrate > max_bitrate) target_bitrate = max_bitrate;
+                    stable_intervals = 0;
+                }
+            }
+            // map target bitrate to frame-skip factor
+            if (target_bitrate >= max_bitrate * 0.99) skip_mod = 1;
+            else if (target_bitrate >= max_bitrate * 0.5) skip_mod = 2;
+            else skip_mod = 4;
+            (void)rtt_now;
+            const double encode_fps = encode_rate.tick(stamp);
+            const double bitrate = static_cast<double>(bytes_sent - last_bytes) * 8.0 *
+                                   1000.0 / static_cast<double>(stamp - last_stats_ms);
+            const double captured_fps = static_cast<double>(captured.load() - last_captured) *
+                                        1000.0 / static_cast<double>(stamp - last_stats_ms);
             std::printf(
                 "[TX] cap %s fps | enc %s fps | %s Mbps | enc %s ms | rtt %s ms "
                 "| frames %llu | frags %llu | enc-drop %llu | cap-drop %llu\n",
@@ -543,6 +597,10 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
                 static_cast<unsigned long long>(fragments_sent),
                 static_cast<unsigned long long>(frames_skipped),
                 static_cast<unsigned long long>(queue.dropped()));
+            std::printf("[CC] target %s Mbps | skip every %d | loss %s%% | nacks +%llu\n",
+                        on::fmt_double(target_bitrate / 1e6, 2).c_str(), skip_mod,
+                        on::fmt_double(loss * 100.0, 2).c_str(),
+                        static_cast<unsigned long long>(nacks_delta));
             std::fflush(stdout);
             last_stats_ms = stamp;
             last_bytes = bytes_sent;
