@@ -101,59 +101,46 @@ private:
 // (on_virtualcam_ds.dll) creates the actual camera device and reads I420
 // frames from this pipe. This keeps the heavy COM/registration code in a
 // separate, installable module while the feeder stays a normal ON app.
+//
+// The pipe is created in PIPE_NOWAIT mode on purpose: a live camera feeder must
+// never block waiting for a consumer. When no application has the virtual
+// camera open, frames are dropped (correct for real-time video) and the
+// connection is retried on the next frame, so the feeder always starts.
 // ---------------------------------------------------------------------------
 #if defined(_WIN32)
 #include <windows.h>
 
 class NamedPipeSink : public Sink {
 public:
+    ~NamedPipeSink() override { close(); }
+
     bool open(const SinkOptions& opts, std::string* error) override {
         name_ = opts.pipe_name.empty()
                     ? "\\\\.\\pipe\\on_virtualcam"
                     : opts.pipe_name;
         width_ = opts.width;
         height_ = opts.height;
-        // Create the pipe; the DirectShow filter connects as client.
-        pipe_ = CreateNamedPipeA(name_.c_str(),
-                                 PIPE_ACCESS_OUTBOUND,
-                                 PIPE_TYPE_BYTE | PIPE_WAIT,
-                                 1, 64 * 1024, 64 * 1024, 0, nullptr);
-        if (pipe_ == INVALID_HANDLE_VALUE) {
-            if (error) *error = "CreateNamedPipe failed";
-            return false;
-        }
-        std::printf("[virtualcam] waiting for a consumer app to open the camera...\n");
-        std::fflush(stdout);
-        // Wait for a consumer (the virtual camera filter) to connect.
-        BOOL ok = ConnectNamedPipe(pipe_, nullptr);
-        if (!ok && GetLastError() != ERROR_PIPE_CONNECTED) {
-            if (error) *error = "ConnectNamedPipe failed (is the virtual camera filter installed?)";
-            CloseHandle(pipe_); pipe_ = INVALID_HANDLE_VALUE;
-            return false;
-        }
-        // Header: width, height, fps (little-endian).
-        uint8_t hdr[12];
-        uint32_t w = width_, h = height_, f = opts.fps > 0 ? opts.fps : 30;
-        for (int i = 0; i < 4; ++i) { hdr[i] = w & 0xff; w >>= 8; }
-        for (int i = 0; i < 4; ++i) { hdr[4 + i] = h & 0xff; h >>= 8; }
-        for (int i = 0; i < 4; ++i) { hdr[8 + i] = f & 0xff; f >>= 8; }
-        DWORD written = 0;
-        WriteFile(pipe_, hdr, 12, &written, nullptr);
-        FlushFileBuffers(pipe_);
+        fps_ = opts.fps > 0 ? opts.fps : 30;
+        if (!create_pipe(error)) return false;
         opened_ = true;
         return true;
     }
 
-    bool write(const uint8_t* i420, int width, int height, int64_t /*ts*/, std::string* error) override {
+    bool write(const uint8_t* i420, int width, int height, int64_t /*ts*/,
+               std::string* error) override {
         if (!opened_ || pipe_ == INVALID_HANDLE_VALUE) {
             if (error) *error = "sink not open";
+            return false;
+        }
+        if (!connected_ && !try_connect()) {
+            if (error) *error = "waiting for a consumer (no app has the virtual camera open)";
             return false;
         }
         const size_t bytes = static_cast<size_t>(width) * height * 3 / 2;
         DWORD written = 0;
         if (!WriteFile(pipe_, i420, static_cast<DWORD>(bytes), &written, nullptr) ||
             written != bytes) {
-            if (error) *error = "WriteFile to pipe failed";
+            disconnect(error);
             return false;
         }
         return true;
@@ -161,20 +148,80 @@ public:
 
     void close() override {
         if (pipe_ != INVALID_HANDLE_VALUE) {
-            DisconnectNamedPipe(pipe_);
+            if (connected_) DisconnectNamedPipe(pipe_);
             CloseHandle(pipe_);
             pipe_ = INVALID_HANDLE_VALUE;
         }
+        connected_ = false;
         opened_ = false;
     }
 
-    const char* backend() const override { return "named-pipe (Windows virtual camera filter)"; }
+    const char* backend() const override { return "named-pipe (Windows virtual camera)"; }
+    bool has_consumer() const { return connected_; }
 
 private:
+    bool create_pipe(std::string* error) {
+        pipe_ = CreateNamedPipeA(name_.c_str(), PIPE_ACCESS_OUTBOUND,
+                                 PIPE_TYPE_BYTE | PIPE_NOWAIT,
+                                 PIPE_UNLIMITED_INSTANCES,
+                                 4 * 1024 * 1024, 64 * 1024, 0, nullptr);
+        if (pipe_ == INVALID_HANDLE_VALUE) {
+            if (error) {
+                *error = "CreateNamedPipe failed (error " +
+                         std::to_string(static_cast<unsigned long>(GetLastError())) + ")";
+            }
+            return false;
+        }
+        connected_ = false;
+        return true;
+    }
+
+    // Non-blocking connect: TRUE only when a consumer is attached right now.
+    bool try_connect() {
+        if (pipe_ == INVALID_HANDLE_VALUE) return false;
+        const BOOL ok = ConnectNamedPipe(pipe_, nullptr);
+        const DWORD err = ok ? ERROR_SUCCESS : GetLastError();
+        if (!ok && err != ERROR_PIPE_CONNECTED) {
+            // ERROR_PIPE_LISTENING means "nobody yet" in nowait mode; anything
+            // else means the instance is unusable and must be recreated.
+            if (err != ERROR_PIPE_LISTENING && err != ERROR_NO_DATA) {
+                CloseHandle(pipe_);
+                pipe_ = INVALID_HANDLE_VALUE;
+                std::string ignored;
+                create_pipe(&ignored);
+            }
+            return false;
+        }
+        connected_ = true;
+        send_header();
+        return true;
+    }
+
+    void send_header() {
+        // 12-byte header: width, height, fps (little-endian), then I420 frames.
+        uint8_t hdr[12]{};
+        uint32_t values[3] = {static_cast<uint32_t>(width_), static_cast<uint32_t>(height_),
+                              static_cast<uint32_t>(fps_)};
+        for (int v = 0; v < 3; ++v) {
+            for (int i = 0; i < 4; ++i) {
+                hdr[v * 4 + i] = static_cast<uint8_t>((values[v] >> (8 * i)) & 0xff);
+            }
+        }
+        DWORD written = 0;
+        WriteFile(pipe_, hdr, sizeof(hdr), &written, nullptr);
+    }
+
+    void disconnect(std::string* error) {
+        if (connected_) DisconnectNamedPipe(pipe_);
+        connected_ = false;
+        if (error) *error = "consumer disconnected, waiting for a new one";
+    }
+
     std::string name_;
-    int width_ = 0, height_ = 0;
+    int width_ = 0, height_ = 0, fps_ = 30;
     HANDLE pipe_ = INVALID_HANDLE_VALUE;
     bool opened_ = false;
+    bool connected_ = false;
 };
 #endif
 

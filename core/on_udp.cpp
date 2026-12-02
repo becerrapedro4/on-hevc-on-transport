@@ -145,6 +145,12 @@ bool UdpEndpoint::open(uint16_t local_port, std::string* error) {
     setsockopt(fd_, SOL_SOCKET, SO_REUSEADDR,
                reinterpret_cast<const char*>(&reuse), sizeof(reuse));
 
+    // The suite's default destination is the LAN broadcast address, so the
+    // socket must be allowed to send to it (Linux refuses EACCES otherwise).
+    int broadcast = 1;
+    setsockopt(fd_, SOL_SOCKET, SO_BROADCAST,
+               reinterpret_cast<const char*>(&broadcast), sizeof(broadcast));
+
     // Large buffers keep bursts of fragments from being dropped.
     int buf_size = 4 * 1024 * 1024;
     setsockopt(fd_, SOL_SOCKET, SO_RCVBUF,
@@ -181,6 +187,7 @@ void UdpEndpoint::close() {
         fd_ = -1;
     }
     remote_valid_ = false;
+    mirror_loopback_ = false;
     peer_valid_ = false;
 }
 
@@ -194,6 +201,12 @@ bool UdpEndpoint::set_remote(const std::string& ip, uint16_t port, std::string* 
     }
     remote_ = addr;
     remote_valid_ = true;
+
+    // A broadcast destination does not loop back to sockets on this machine on
+    // every platform, so a local receiver would never see the stream. Mirror
+    // the datagrams to loopback to keep the single-PC workflow working.
+    const uint32_t host_addr = ntohl(addr.sin_addr.s_addr);
+    mirror_loopback_ = (host_addr == 0xFFFFFFFFu) || ((host_addr & 0xFFu) == 0xFFu);
     return true;
 }
 
@@ -224,7 +237,18 @@ bool UdpEndpoint::send_addr(const Header& header, const uint8_t* payload, size_t
 
 bool UdpEndpoint::send(const Header& header, const uint8_t* payload, size_t len) {
     if (!remote_valid_) return false;
-    return send_addr(header, payload, len, remote_, "remote");
+    const bool sent = send_addr(header, payload, len, remote_, "remote");
+    if (!mirror_loopback_) return sent;
+
+    sockaddr_in loop = remote_;
+    loop.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    const uint64_t packets = packets_sent_;
+    const uint64_t bytes = bytes_sent_;
+    const bool mirrored = send_addr(header, payload, len, loop, "loopback");
+    // The loopback copy is a local convenience, not part of the wire stream.
+    packets_sent_ = packets;
+    bytes_sent_ = bytes;
+    return sent || mirrored;
 }
 
 bool UdpEndpoint::send_to_peer(const Header& header, const uint8_t* payload, size_t len) {

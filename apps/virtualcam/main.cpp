@@ -100,7 +100,16 @@ int main(int argc, char** argv) {
         auto devs = on::virtualcam::list_devices(&err);
         std::printf("Available virtual camera devices:\n");
         for (auto& d : devs) std::printf("  %s\n", d.c_str());
-        if (devs.empty()) std::printf("  (none found; install v4l2loopback on Linux)\n");
+        if (devs.empty()) {
+#if defined(_WIN32)
+            std::printf("  (Windows uses the named pipe \\\\.\\pipe\\on_virtualcam;"
+                        " a consumer app must open it)\n");
+#elif defined(__APPLE__)
+            std::printf("  (macOS uses the shared memory segment /on_virtualcam)\n");
+#else
+            std::printf("  (none found; install v4l2loopback on Linux)\n");
+#endif
+        }
         return 0;
     }
 
@@ -137,6 +146,8 @@ int main(int argc, char** argv) {
     std::unordered_map<uint64_t, Assembly> pending;
     uint64_t frames_decoded = 0;
     uint64_t bytes_received = 0;
+    uint64_t frames_dropped = 0;
+    std::string last_sink_error;
     bool need_keyframe = true;
     const int64_t start_ms = on::steady_ms();
     int64_t last_stats_ms = start_ms;
@@ -159,9 +170,10 @@ int main(int argc, char** argv) {
         auto result = decoder->decode(assembly.data.data(), assembly.data.size());
         if (!result.success) { return; }
         ++frames_decoded;
-        int w = result.width, h = result.height;
-        if (opt.width > 0) w = opt.width;
-        if (opt.height > 0) h = opt.height;
+        // The decoded buffer is always w*h*3/2 for the stream's own dimensions;
+        // forcing a different size here would feed the sink a mismatched frame.
+        const int w = result.width;
+        const int h = result.height;
 
         if (!sink_opened) {
             sopts.width = w; sopts.height = h;
@@ -177,8 +189,19 @@ int main(int argc, char** argv) {
         }
         std::string e;
         if (!sink->write(result.frame_data.data(), w, h, on::steady_ms(), &e)) {
-            std::fprintf(stderr, "virtualcam write: %s\n", e.c_str());
+            ++frames_dropped;
+            // One message per distinct problem instead of one per frame: the
+            // feeder keeps running when no application has the camera open.
+            if (e != last_sink_error) {
+                std::fprintf(stderr, "virtualcam: %s\n", e.c_str());
+                last_sink_error = e;
+            }
         } else {
+            if (!last_sink_error.empty()) {
+                std::printf("virtualcam: consumer connected (%s)\n", sink->backend());
+                std::fflush(stdout);
+                last_sink_error.clear();
+            }
             bytes_received += assembly.data.size();
         }
     };
@@ -243,6 +266,9 @@ int main(int argc, char** argv) {
     if (sink) sink->close();
     std::printf("\n=== Virtual Camera summary ===\n");
     std::printf("frames decoded........ %llu\n", static_cast<unsigned long long>(frames_decoded));
+    std::printf("frames written........ %llu\n",
+                static_cast<unsigned long long>(frames_decoded - frames_dropped));
+    std::printf("frames dropped........ %llu\n", static_cast<unsigned long long>(frames_dropped));
     std::printf("bytes received........ %llu\n", static_cast<unsigned long long>(bytes_received));
     std::printf("backend............... %s\n", sink_opened ? sink->backend() : "none");
     std::fflush(stdout);

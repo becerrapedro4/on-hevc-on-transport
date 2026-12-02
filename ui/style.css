@@ -1,26 +1,174 @@
 :root {
   --accent: #2bb569;
-  --accent-dark: #239353;
-  --bg: #0f1419;
-  --panel: #1a2128;
-  --text: #e6edf3;
-  --muted: #8b949e;
-  --border: #30363d;
+  --accent-bright: #3ddc86;
+  --accent-soft: rgba(43, 181, 105, 0.16);
+  --accent-edge: rgba(43, 181, 105, 0.45);
+  --bg-top: #08120e;
+  --bg-bottom: #0e1e17;
+  --glass: rgba(255, 255, 255, 0.055);
+  --glass-strong: rgba(255, 255, 255, 0.1);
+  --edge: rgba(255, 255, 255, 0.12);
+  --text: #e8f4ee;
+  --muted: #94ad9f;
+  --faint: #6d8579;
 }
+
 * { box-sizing: border-box; }
-body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); }
-.app { display: grid; grid-template-columns: 220px 1fr; height: 100vh; }
-.sidebar { background: var(--panel); border-right: 1px solid var(--border); padding: 16px; }
-.sidebar h1 { font-size: 18px; color: var(--accent); margin: 0 0 16px; }
-.nav button { display: block; width: 100%; text-align: left; background: none; border: none; color: var(--text); padding: 10px 12px; border-radius: 6px; cursor: pointer; }
-.nav button.active, .nav button:hover { background: var(--accent); color: #000; }
-.content { padding: 24px; overflow: auto; }
-.card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
-.card h2 { margin-top: 0; color: var(--accent); }
-.row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
-input, select { background: #0d1117; border: 1px solid var(--border); color: var(--text); padding: 8px; border-radius: 6px; min-width: 160px; }
-button.primary { background: var(--accent); color: #000; border: none; padding: 10px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; }
-button.primary:hover { background: var(--accent-dark); }
-.status { font-family: monospace; white-space: pre-wrap; background: #0d1117; padding: 12px; border-radius: 6px; border: 1px solid var(--border); min-height: 120px; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: var(--text);
+  background:
+    radial-gradient(900px 520px at 12% 0%, rgba(43, 181, 105, 0.16), transparent 60%),
+    radial-gradient(700px 500px at 100% 100%, rgba(43, 181, 105, 0.1), transparent 55%),
+    linear-gradient(160deg, var(--bg-top), var(--bg-bottom));
+  background-attachment: fixed;
+}
+
+.app {
+  display: grid;
+  grid-template-columns: 248px 1fr;
+  gap: 16px;
+  height: 100vh;
+  padding: 16px;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  padding: 22px 18px;
+  background: var(--glass);
+  border: 1px solid var(--edge);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+}
+
+.sidebar h1 {
+  font-size: 19px;
+  letter-spacing: 0.2px;
+  margin: 0 0 20px;
+  color: var(--text);
+}
+
+.sidebar h1::before {
+  content: "ON";
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-right: 10px;
+  border-radius: 11px;
+  background: linear-gradient(150deg, var(--accent-bright), var(--accent));
+  color: #06140d;
+  font-size: 13px;
+  font-weight: 700;
+  vertical-align: middle;
+  box-shadow: 0 8px 22px rgba(43, 181, 105, 0.35);
+}
+
+.nav { display: grid; gap: 6px; }
+
+.nav button {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+  padding: 11px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.nav button:hover {
+  background: var(--glass);
+  border-color: var(--edge);
+  color: var(--text);
+}
+
+.nav button.active {
+  background: var(--accent-soft);
+  border-color: var(--accent-edge);
+  color: var(--accent-bright);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.content { overflow: auto; padding: 6px 4px 24px; }
+
+.card {
+  border-radius: 20px;
+  padding: 22px;
+  margin-bottom: 16px;
+  background: var(--glass);
+  border: 1px solid var(--edge);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(22px) saturate(130%);
+  -webkit-backdrop-filter: blur(22px) saturate(130%);
+}
+
+.card h2 {
+  margin: 0 0 16px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.row { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
+
+label { display: block; font-size: 12px; color: var(--faint); margin-bottom: 6px; }
+
+input, select {
+  background: rgba(6, 14, 10, 0.55);
+  border: 1px solid var(--edge);
+  color: var(--text);
+  padding: 10px 12px;
+  border-radius: 12px;
+  min-width: 170px;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+input:focus, select:focus {
+  border-color: var(--accent-edge);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+button.primary {
+  background: linear-gradient(150deg, var(--accent-bright), var(--accent));
+  color: #06140d;
+  border: none;
+  padding: 12px 22px;
+  border-radius: 13px;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 14px;
+  box-shadow: 0 10px 26px rgba(43, 181, 105, 0.28);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+button.primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 32px rgba(43, 181, 105, 0.38);
+}
+
+.status {
+  font-family: "Cascadia Code", "Consolas", monospace;
+  white-space: pre-wrap;
+  font-size: 12.5px;
+  color: var(--muted);
+  background: rgba(4, 10, 7, 0.6);
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--edge);
+  min-height: 120px;
+}
+
 .hidden { display: none; }

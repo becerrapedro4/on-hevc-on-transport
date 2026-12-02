@@ -66,7 +66,9 @@ private:
 };
 
 struct SenderOptions {
-    std::string remote_ip = "127.0.0.1";
+    // LAN broadcast by default: every receiver on the network gets the stream
+    // without configuring the sender with a specific IP address.
+    std::string remote_ip = "255.255.255.255";
     int port = 5000;
     int local_port = 0;
     int width = 1920;

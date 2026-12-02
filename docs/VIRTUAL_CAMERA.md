@@ -60,5 +60,10 @@ is a normal ON app; the driver pieces live under `integrations/virtualcam/`.
 - Linux v4l2loopback backend: implemented (real ioctls).
 - Windows named-pipe backend + DirectShow filter source: implemented (filter
   builds only with DirectShow base classes, default OFF).
+- The Windows pipe is opened in non-blocking mode (`PIPE_NOWAIT`): the feeder
+  starts even when no application has the camera open, drops frames while there
+  is no consumer and reconnects as soon as one opens the device. Before this it
+  blocked in `ConnectNamedPipe` forever, which is why `on_virtualcam` looked
+  like it never came up.
 - macOS shared-memory backend + DAL plugin skeleton: implemented (skeleton).
 - End-to-end runtime validation requires a desktop with the OS driver installed.

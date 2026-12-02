@@ -23,3 +23,5 @@ apps/*/*_app
 
 # other build outputs
 core/test_basic
+__pycache__/
+*.pyc

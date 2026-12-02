@@ -133,6 +133,9 @@ private:
 
     sockaddr_in remote_{};
     bool remote_valid_ = false;
+    // True when the remote is a broadcast address: datagrams are also sent to
+    // 127.0.0.1 so a receiver on this same machine still receives them.
+    bool mirror_loopback_ = false;
 
     sockaddr_in peer_{};
     bool peer_valid_ = false;

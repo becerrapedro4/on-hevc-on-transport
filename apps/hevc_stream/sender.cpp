@@ -16,7 +16,7 @@
 namespace {
 
 struct Options {
-    std::string remote_ip = "127.0.0.1";
+    std::string remote_ip = "255.255.255.255";
     int port = 5000;
     int local_port = 0;
     int width = 1920;
@@ -36,7 +36,8 @@ void print_usage(const char* argv0) {
     std::printf(
         "ON HEVC Sender\n"
         "Usage: %s [options]\n"
-        "  --remote <ip>        receiver IPv4 address (default 127.0.0.1)\n"
+        "  --remote <ip>        receiver address (default 255.255.255.255, LAN\n"
+        "                       broadcast; a specific IP sends unicast)\n"
         "  --port <n>           receiver UDP port (default 5000)\n"
         "  --local-port <n>     local UDP port (default ephemeral)\n"
         "  --width <n>          frame width (default 1920)\n"

@@ -99,6 +99,20 @@ propias (por ejemplo los builds de gyan.dev/BtbN).
 
 ## 4. Ejecución
 
+### Difusión a la LAN (por defecto)
+
+El emisor **no usa localhost por defecto**: envía a `255.255.255.255` (broadcast de la
+LAN) con `SO_BROADCAST` activado, de modo que cualquier receptor de la misma red recibe
+el stream sin configurar ninguna IP. Los datagramas se copian además a `127.0.0.1`, así que
+un receptor en el **mismo PC** también los recibe. `--remote <ip>` sigue disponible para
+envío unicast a un receptor concreto.
+
+La ventana del **ON Suite** (`on_suite`) es el panel de control de la suite: inicia y
+supervisa al emisor, al visor y a la cámara virtual **sin abrir ventanas de consola** y
+muestra la salida de cada herramienta dentro de su propia ventana (SDL2 + SDL2_ttf, acento
+`#2bb569`). En Windows necesita `mingw-w64-ucrt-x86_64-sdl2_ttf`; si falta, `on_suite`
+no se compila (el resto de herramientas sí).
+
 ### Localhost (una sola máquina)
 
 Terminal 1 — receptor (abre ventana SDL2 si está compilado):
@@ -111,7 +125,7 @@ Terminal 1 — receptor (abre ventana SDL2 si está compilado):
 Terminal 2 — emisor con patrón de prueba:
 
 ```bash
-./build/apps/hevc_stream/on_hevc_sender --remote 127.0.0.1 --port 5000 \
+./build/apps/hevc_stream/on_hevc_sender --port 5000 \
     --width 1920 --height 1080 --fps 60 --bitrate 8000000 --gop 60
 ```
 
