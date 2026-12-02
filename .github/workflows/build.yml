@@ -76,6 +76,10 @@ jobs:
 
           ls -l dist/windows
 
+          # The glass desktop shell must exist in the package: without it the
+          # suite still ships, but the "no console window" entry point is gone.
+          test -f dist/windows/on_suite.exe
+
       # Loads the DLLs for real: catches missing runtime dependencies such as
       # SDL3.dll before the artifact is published. The distribution is copied
       # elsewhere and run without /ucrt64/bin on PATH, so only the DLLs that
