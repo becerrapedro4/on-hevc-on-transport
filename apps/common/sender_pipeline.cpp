@@ -455,7 +455,6 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
                 // Accumulate for FEC parity
                 if (options.fec_enabled) {
                     if (!fec_group_started) {
-                        fec_group_start = header.seq_num;
                         fec_group_started = true;
                     }
                     std::vector<uint8_t> chunk_copy(chunk);

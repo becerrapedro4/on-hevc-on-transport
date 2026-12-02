@@ -689,6 +689,7 @@ int main(int argc, char** argv) {
                     } else if (packet.header.frame_id > st.highest_frame_id) {
                         st.highest_frame_id = packet.header.frame_id;
                     }
+                }
                 Assembly& assembly = it->second;
                 if (assembly.count != frag.count || assembly.frame_size != frag.frame_size) {
                     ++malformed;
