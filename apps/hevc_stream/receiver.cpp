@@ -5,19 +5,30 @@
 // expiry of incomplete frames), decodes them with FFmpeg and renders the
 // resulting I420 frames (SDL2 window when available, otherwise headless with
 // optional PPM snapshots / raw I420 recording).
+//
+// Several senders can broadcast to the same port. Each sender gets its own
+// reassembly state (frame ids are per-sender and would otherwise collide), all
+// of them are listed while they are alive, and only the selected one is
+// decoded. The selection is changed with the number keys in the video window or
+// by writing "select <ip:port>" / "auto" on stdin, which is how ON Suite
+// switches between sources.
 // ============================================================================
 
 #include "hevc_codec.h"
 #include "metrics.h"
 #include "on_udp.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iostream>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <vector>
 
@@ -28,6 +39,11 @@
 namespace {
 
 std::atomic<bool> g_stop{false};
+
+// Selection shared with the stdin reader / key presses.
+std::mutex g_select_mutex;
+std::string g_selected;        // "" = automatic (newest live source)
+bool g_select_changed = false;
 
 void handle_signal(int) { g_stop = true; }
 
@@ -60,7 +76,11 @@ void print_usage(const char* argv0) {
         "  --record <file>        append decoded I420 frames to file\n"
         "  --save-hevc <file>     write the HEVC access units received over ON\n"
         "  --no-window            do not open a video window\n"
-        "  --help                 show this help\n",
+        "  --help                 show this help\n"
+        "\n"
+        "Multiple senders: keys 1-9 in the video window pick a source, 0 follows\n"
+        "the newest one. Without a window, write \"select <ip:port>\" or \"auto\"\n"
+        "on stdin. Every statistics tick prints a [SOURCES] line the suite reads.\n",
         argv0);
 }
 
@@ -166,14 +186,29 @@ public:
 #endif
     }
 
-    void poll() {
+    // Number keys 1-9 select a source by its position in the list, 0 = auto.
+    void poll(const std::vector<std::string>& labels) {
 #ifdef ON_HAVE_SDL2
         if (!active_) return;
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_QUIT) g_stop = true;
-            if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE) g_stop = true;
+            if (event.type != SDL_KEYDOWN) continue;
+            const SDL_Keycode key = event.key.keysym.sym;
+            if (key == SDLK_ESCAPE) g_stop = true;
+            if (key >= SDLK_0 && key <= SDLK_9) {
+                const int index = key - SDLK_0;
+                std::lock_guard<std::mutex> lock(g_select_mutex);
+                if (index == 0) {
+                    g_selected.clear();
+                } else if (index <= static_cast<int>(labels.size())) {
+                    g_selected = labels[static_cast<size_t>(index - 1)];
+                }
+                g_select_changed = true;
+            }
         }
+#else
+        (void)labels;
 #endif
     }
 
@@ -267,6 +302,25 @@ struct Assembly {
     bool keyframe = false;
 };
 
+// One sender seen on the port. Reassembly is per sender on purpose: frame ids
+// restart at zero in every process, so a shared map would mix up two streams.
+struct Source {
+    std::string label;  // "ip:port"
+    std::unordered_map<uint64_t, Assembly> pending;
+    std::unordered_map<uint64_t, int64_t> expired;
+    uint64_t decoded = 0;
+    uint64_t dropped = 0;
+    uint64_t bytes = 0;
+    int64_t last_ms = 0;
+    double fps = 0.0;
+    double mbps = 0.0;
+    int64_t window_ms = 0;
+    uint64_t window_decoded = 0;
+    uint64_t window_bytes = 0;
+};
+
+constexpr int64_t kSourceIdleMs = 3000;
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -294,6 +348,8 @@ int main(int argc, char** argv) {
 #else
     std::printf("display............. headless (SDL2 not available at build time)\n");
 #endif
+    std::printf("sources............. keys 1-9 select, 0 = newest; stdin accepts "
+                "\"select <ip:port>\"\n");
 
     ON::Codec::CodecConfig codec_config;
     codec_config.type = ON::Codec::CodecType::HEVC;
@@ -323,8 +379,9 @@ int main(int argc, char** argv) {
     }
     uint64_t nal_vps = 0, nal_sps = 0, nal_pps = 0, hevc_bytes = 0;
 
-    std::unordered_map<uint64_t, Assembly> pending;
-    std::unordered_map<uint64_t, int64_t> expired_keys;
+    std::unordered_map<std::string, Source> sources;
+    std::vector<std::string> order;  // creation order, drives key numbers 1-9
+    std::string selected;            // resolved source label ("" = automatic)
     on::RateMeter rx_rate;
     on::RateMeter decode_rate;
     on::EmaMeter decode_latency;
@@ -343,6 +400,7 @@ int main(int argc, char** argv) {
     uint64_t bytes_received = 0;
     uint64_t snapshots = 0;
     uint64_t hevc_units = 0;
+    uint64_t source_switches = 0;
     bool need_keyframe = true;
     uint32_t ping_seq = 0;
     int64_t last_ping_ms = 0;
@@ -357,41 +415,70 @@ int main(int argc, char** argv) {
     rx_rate.reset(now0);
     decode_rate.reset(now0);
 
-    auto expire_frames = [&](int64_t now) {
-        for (auto it = pending.begin(); it != pending.end();) {
-            if (now - it->second.first_ms > opt.frame_timeout_ms) {
-                ++frames_incomplete;
-                need_keyframe = true;
-                // A frame that expires is a real loss: count its fragments.
-                fragments_expected += it->second.count;
-                fragments_received += it->second.got;
-                expired_keys[it->first] = now;
-                it = pending.erase(it);
-            } else {
-                ++it;
+    // --- stdin control: "select <ip:port>" / "auto" (used by ON Suite) -------
+    std::thread control([&]() {
+        std::string line;
+        while (!g_stop && std::getline(std::cin, line)) {
+            while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) line.pop_back();
+            if (line.rfind("select ", 0) == 0) {
+                std::lock_guard<std::mutex> lock(g_select_mutex);
+                g_selected = line.substr(7);
+                g_select_changed = true;
+                std::printf("[SRC] select requested: %s\n", g_selected.c_str());
+            } else if (line == "auto") {
+                std::lock_guard<std::mutex> lock(g_select_mutex);
+                g_selected.clear();
+                g_select_changed = true;
+                std::printf("[SRC] automatic selection\n");
+            } else if (line == "list") {
+                std::lock_guard<std::mutex> lock(g_select_mutex);
+                g_select_changed = true;
             }
+            std::fflush(stdout);
         }
-        // Forget expired keys after 3 s so a wrapped frame id can be reused.
-        for (auto it = expired_keys.begin(); it != expired_keys.end();) {
-            if (now - it->second > 3000) {
-                it = expired_keys.erase(it);
-            } else {
-                ++it;
+    });
+    control.detach();
+
+    auto expire_frames = [&](int64_t now) {
+        for (auto& entry : sources) {
+            Source& st = entry.second;
+            for (auto it = st.pending.begin(); it != st.pending.end();) {
+                if (now - it->second.first_ms > opt.frame_timeout_ms) {
+                    ++frames_incomplete;
+                    ++st.dropped;
+                    if (entry.first == selected) need_keyframe = true;
+                    // A frame that expires is a real loss: count its fragments.
+                    fragments_expected += it->second.count;
+                    fragments_received += it->second.got;
+                    st.expired[it->first] = now;
+                    it = st.pending.erase(it);
+                } else {
+                    ++it;
+                }
+            }
+            for (auto it = st.expired.begin(); it != st.expired.end();) {
+                if (now - it->second > 3000) {
+                    it = st.expired.erase(it);
+                } else {
+                    ++it;
+                }
             }
         }
     };
 
-    auto finish_frame = [&](Assembly& assembly) {
+    auto finish_frame = [&](Assembly& assembly, const std::string& src_label) {
         ++frames_completed;
         rx_rate.add();
 
-        // Dump the access unit exactly as it arrived over ON (Annex-B).
         if (hevc_dump != nullptr && !assembly.data.empty()) {
             std::fwrite(assembly.data.data(), 1, assembly.data.size(), hevc_dump);
             hevc_bytes += assembly.data.size();
             ++hevc_units;
             scan_parameter_sets(assembly.data.data(), assembly.data.size(), &nal_vps, &nal_sps,
                                 &nal_pps);
+        }
+        if (src_label != selected) {
+            return;  // other sources keep their statistics only
         }
         if (need_keyframe) {
             if (!assembly.keyframe) {
@@ -409,8 +496,10 @@ int main(int argc, char** argv) {
         ++frames_decoded;
         decode_rate.add();
         decode_latency.add(static_cast<double>(result.decode_latency_ms));
+        auto source_it = sources.find(src_label);
+        if (source_it != sources.end()) ++source_it->second.decoded;
 
-        display.poll();
+        display.poll(order);
         display.show(result.frame_data.data(), result.width, result.height);
 
         if (recording != nullptr) {
@@ -450,7 +539,31 @@ int main(int argc, char** argv) {
             on::steady_ms() - start_ms >= static_cast<int64_t>(opt.duration_s) * 1000) {
             break;
         }
-        display.poll();
+        display.poll(order);
+
+        // Apply a selection request coming from stdin or from a key press.
+        {
+            bool changed = false;
+            std::string request;
+            {
+                std::lock_guard<std::mutex> lock(g_select_mutex);
+                changed = g_select_changed;
+                g_select_changed = false;
+                request = g_selected;
+            }
+            if (changed) {
+                const std::string before = selected;
+                selected = request;
+                if (selected != before) {
+                    ++source_switches;
+                    need_keyframe = true;
+                    decoder->reset();
+                    std::printf("[SRC] now decoding %s\n",
+                                selected.empty() ? "(newest source)" : selected.c_str());
+                    std::fflush(stdout);
+                }
+            }
+        }
 
         on::Packet packet;
         const int status = endpoint.receive(packet, 20);
@@ -472,6 +585,24 @@ int main(int argc, char** argv) {
             if (opt.stream_id != 0 && packet.header.stream_id != opt.stream_id) {
                 continue;
             }
+            const std::string src_label =
+                endpoint.peer_ip() + ":" + std::to_string(endpoint.peer_port());
+            Source& st = sources[src_label];
+            if (st.label.empty()) {
+                st.label = src_label;
+                order.push_back(src_label);
+                st.window_ms = now;
+                std::printf("[SRC] nuevo emisor %s (%zu en total)\n", src_label.c_str(),
+                            order.size());
+                std::fflush(stdout);
+            }
+            if (now - st.last_ms > 1500) {
+                st.window_ms = now;
+                st.window_decoded = st.decoded;
+                st.window_bytes = st.bytes;
+            }
+            st.last_ms = now;
+
             if (packet.header.type == on::PacketType::Data) {
                 if (packet.payload.size() < on::kFragmentHeaderSize) {
                     ++malformed;
@@ -485,18 +616,21 @@ int main(int argc, char** argv) {
                     continue;
                 }
                 if (packet.header.frame_id == 0 && packet.header.seq_num == 0 && frames_started == 0) {
-                    std::printf("[rx] first DATA packet from %s\n", endpoint.peer_ip().c_str());
+                    std::printf("[rx] first DATA packet from %s\n", src_label.c_str());
                 }
+
+                // Automatic mode follows the newest talker.
+                if (selected.empty()) selected = src_label;
 
                 const uint64_t key =
                     (static_cast<uint64_t>(packet.header.stream_id) << 32) |
                     packet.header.frame_id;
-                if (expired_keys.count(key) != 0) {
+                if (st.expired.count(key) != 0) {
                     ++late_fragments;  // fragment of a frame already given up on
                     continue;
                 }
-                auto it = pending.find(key);
-                if (it == pending.end()) {
+                auto it = st.pending.find(key);
+                if (it == st.pending.end()) {
                     Assembly assembly;
                     assembly.count = frag.count;
                     assembly.frame_size = frag.frame_size;
@@ -506,7 +640,7 @@ int main(int argc, char** argv) {
                     assembly.data.assign(frag.frame_size, 0);
                     assembly.have.assign(frag.count, 0);
                     ++frames_started;
-                    it = pending.emplace(key, std::move(assembly)).first;
+                    it = st.pending.emplace(key, std::move(assembly)).first;
                 }
                 Assembly& assembly = it->second;
                 if (assembly.count != frag.count || assembly.frame_size != frag.frame_size) {
@@ -531,13 +665,14 @@ int main(int argc, char** argv) {
                 assembly.have[frag.index] = 1;
                 ++assembly.got;
                 bytes_received += chunk;
+                st.bytes += chunk;
 
                 if (assembly.got == assembly.count) {
                     fragments_expected += assembly.count;
                     fragments_received += assembly.count;
                     Assembly complete = std::move(assembly);
-                    pending.erase(it);
-                    finish_frame(complete);
+                    st.pending.erase(it);
+                    finish_frame(complete, src_label);
                 }
             } else if (packet.header.type == on::PacketType::Heartbeat) {
                 if (packet.payload.empty()) continue;
@@ -574,6 +709,50 @@ int main(int argc, char** argv) {
         }
 
         if (now - last_stats_ms >= opt.stats_ms) {
+            // A selected source that stopped talking hands control back to the
+            // newest live one instead of freezing the window.
+            if (!selected.empty()) {
+                auto sel = sources.find(selected);
+                if (sel != sources.end() && now - sel->second.last_ms > kSourceIdleMs) {
+                    std::printf("[SRC] %s dejo de enviar, sigo con el mas reciente\n",
+                                selected.c_str());
+                    selected.clear();
+                    need_keyframe = true;
+                    decoder->reset();
+                    ++source_switches;
+                }
+            }
+
+            for (auto& entry : sources) {
+                Source& st = entry.second;
+                const int64_t span = now - st.window_ms;
+                if (span >= 500) {
+                    st.fps = (st.decoded - st.window_decoded) * 1000.0 / span;
+                    st.mbps = (st.bytes - st.window_bytes) * 8.0 * 1000.0 / span / 1e6;
+                    st.window_ms = now;
+                    st.window_decoded = st.decoded;
+                    st.window_bytes = st.bytes;
+                }
+            }
+
+            // Machine-readable list consumed by ON Suite: label|fps|mbps|active
+            std::string list = "[SOURCES]";
+            size_t shown = 0;
+            for (const auto& label : order) {
+                if (shown >= 9) break;
+                auto it = sources.find(label);
+                if (it == sources.end()) continue;
+                if (now - it->second.last_ms > kSourceIdleMs) continue;
+                char buf[192];
+                std::snprintf(buf, sizeof(buf), "%s %s|%.1f|%.2f|%d", shown == 0 ? "" : ";",
+                              label.c_str(), it->second.fps, it->second.mbps,
+                              label == selected ? 1 : 0);
+                list += buf;
+                ++shown;
+            }
+            if (shown == 0) list += " none";
+            std::printf("%s\n", list.c_str());
+
             const double rx_fps = rx_rate.tick(now);
             const double dec_fps = decode_rate.tick(now);
             const double bitrate = static_cast<double>(bytes_received - last_bytes) * 8.0 *
@@ -585,7 +764,8 @@ int main(int argc, char** argv) {
                     : 0.0;
             std::printf(
                 "[RX] rx %s fps | dec %s fps | %s Mbps | dec %s ms | rtt %s ms | "
-                "loss %s%% (%llu/%llu frags) | incomplete %llu | dup %llu | frames %llu/%llu\n",
+                "loss %s%% (%llu/%llu frags) | incomplete %llu | dup %llu | frames %llu/%llu | "
+                "source %s\n",
                 on::fmt_double(rx_fps, 1).c_str(),
                 on::fmt_double(dec_fps, 1).c_str(),
                 on::fmt_double(bitrate / 1e6, 2).c_str(),
@@ -597,7 +777,8 @@ int main(int argc, char** argv) {
                 static_cast<unsigned long long>(frames_incomplete),
                 static_cast<unsigned long long>(duplicates),
                 static_cast<unsigned long long>(frames_completed),
-                static_cast<unsigned long long>(frames_started));
+                static_cast<unsigned long long>(frames_started),
+                selected.empty() ? "(auto)" : selected.c_str());
             std::fflush(stdout);
             last_stats_ms = now;
             last_bytes = bytes_received;
@@ -631,6 +812,16 @@ int main(int argc, char** argv) {
     std::printf("duplicate fragments... %llu\n", static_cast<unsigned long long>(duplicates));
     std::printf("malformed packets..... %llu\n", static_cast<unsigned long long>(malformed));
     std::printf("bytes received........ %llu\n", static_cast<unsigned long long>(bytes_received));
+    std::printf("sources seen.......... %zu\n", order.size());
+    std::printf("source switches....... %llu\n", static_cast<unsigned long long>(source_switches));
+    for (const auto& label : order) {
+        auto it = sources.find(label);
+        if (it == sources.end()) continue;
+        std::printf("  %-22s decoded %llu, dropped %llu, %llu bytes\n", label.c_str(),
+                    static_cast<unsigned long long>(it->second.decoded),
+                    static_cast<unsigned long long>(it->second.dropped),
+                    static_cast<unsigned long long>(it->second.bytes));
+    }
     std::printf("average bitrate....... %s Mbps\n",
                 on::fmt_double(elapsed_s > 0 ? bytes_received * 8.0 / elapsed_s / 1e6 : 0.0, 3).c_str());
     std::printf("decode latency (avg).. %s ms\n",

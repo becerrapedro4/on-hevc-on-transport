@@ -80,6 +80,9 @@ class MainActivity : Activity() {
         surfaceView = findViewById(R.id.surfaceView)
         statusText = findViewById(R.id.statusText)
 
+        // The desktop tools broadcast by default; the phone does the same so a
+        // receiver on the LAN finds it without typing an address.
+        ipField.setText(OnSender.BROADCAST)
         portField.setText(OnProtocol.DEFAULT_PORT.toString())
         profileSpinner.adapter = ArrayAdapter(
             this,
@@ -177,9 +180,11 @@ class MainActivity : Activity() {
         if (radioSender.isChecked) {
             val host = ipField.text.toString().trim()
             if (host.isEmpty()) {
-                toast("Ingresá la IP del receptor")
+                toast("Ingresá la IP del receptor o 255.255.255.255")
                 return
             }
+            // Any unicast IPv4 or a broadcast (255.255.255.255, x.y.z.255) is a
+            // valid destination: the sender switches to SO_BROADCAST for those.
             if (!isValidIpv4(host)) {
                 toast("Dirección IPv4 inválida: $host")
                 return

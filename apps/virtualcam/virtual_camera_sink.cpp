@@ -113,25 +113,96 @@ private:
 #include <windows.h>
 
 // ---------------------------------------------------------------------------
-// Softcam (https://github.com/tshino/softcam, MIT) publishes a real DirectShow
-// video input device named "DirectShow Softcam". Its sender protocol is just a
-// shared memory block plus a named mutex, so ON can implement the sender side
-// here: no DLL to link, no Visual Studio, and the camera shows up in every
-// DirectShow application once Softcam itself is installed.
+// ON Webcam: a DirectShow video input device built from the MIT sources in
+// third_party/softcam (tshino/softcam). The DLL is shipped next to the .exe and
+// registered per user, so nothing has to be installed separately and no
+// administrator prompt appears.
 //
-// Layout (src/softcamcore/FrameBuffer.cpp): a 24-byte header followed by a
-// top-down BGR24 image of width*height*3 bytes.
+// The sender protocol is just a shared memory block plus a named mutex, so ON
+// implements the sender side here: the filter's watchdog sees frames, drops
+// frames when nothing reads the camera, and no DLL is linked.
+//
+// Layout (third_party/softcam/src/softcamcore/FrameBuffer.cpp): a 24-byte header
+// followed by a top-down BGR24 image of width*height*3 bytes.
 // ---------------------------------------------------------------------------
+namespace {
+
+std::string exe_dir() {
+    char path[MAX_PATH] = {0};
+    const DWORD len = GetModuleFileNameA(nullptr, path, sizeof(path));
+    if (len == 0) return ".";
+    std::string full(path, len);
+    const size_t cut = full.find_last_of("\\/");
+    return cut == std::string::npos ? "." : full.substr(0, cut);
+}
+
+bool reg_string(HKEY root, const std::string& path, const char* value,
+                const std::string& data) {
+    HKEY key = nullptr;
+    if (RegCreateKeyExA(root, path.c_str(), 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key,
+                        nullptr) != ERROR_SUCCESS) {
+        return false;
+    }
+    const bool ok =
+        RegSetValueExA(key, value, 0, REG_SZ, reinterpret_cast<const BYTE*>(data.c_str()),
+                       static_cast<DWORD>(data.size() + 1)) == ERROR_SUCCESS;
+    RegCloseKey(key);
+    return ok;
+}
+
+// Registers on_webcam.dll for the current user only: COM finds in-process
+// servers in HKCU\Software\Classes and the DirectShow device enumerator reads
+// that merged view, so no elevation is needed.
+bool register_webcam(std::string* error) {
+    static bool done = false;
+    static std::string last_error;
+    if (done) return true;
+
+    const std::string dll = exe_dir() + "\\on_webcam.dll";
+    if (GetFileAttributesA(dll.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        last_error = "on_webcam.dll no esta junto al ejecutable";
+        if (error) *error = last_error;
+        return false;
+    }
+
+    const char* clsid = "{AEF3B972-5FA5-4647-9571-358EB472BC9E}";
+    const char* category = "{860BB310-5D01-11d0-BD3B-00A0C911CE86}";  // video input
+    const std::string clsid_key = std::string("Software\\Classes\\CLSID\\") + clsid;
+    const std::string instance =
+        std::string("Software\\Classes\\CLSID\\") + category + "\\Instance\\" + clsid;
+
+    bool ok = reg_string(HKEY_CURRENT_USER, clsid_key, nullptr, "ON Webcam");
+    ok = reg_string(HKEY_CURRENT_USER, clsid_key + "\\InprocServer32", nullptr, dll) && ok;
+    ok = reg_string(HKEY_CURRENT_USER, clsid_key + "\\InprocServer32", "ThreadingModel",
+                    "Both") && ok;
+    ok = reg_string(HKEY_CURRENT_USER, instance, nullptr, "ON Webcam") && ok;
+    ok = reg_string(HKEY_CURRENT_USER, instance, "CLSID", clsid) && ok;
+    if (!ok) {
+        last_error = "no se pudo escribir el registro de ON Webcam";
+        if (error) *error = last_error;
+        return false;
+    }
+    done = true;
+    return true;
+}
+
+}  // namespace
+
 class SoftcamSink : public Sink {
 public:
     ~SoftcamSink() override { close(); }
 
     bool open(const SinkOptions& opts, std::string* error) override {
-        width_ = opts.width & ~3;   // Softcam requires multiples of four
+        std::string reg_error;
+        if (!register_webcam(&reg_error)) {
+            if (error) *error = reg_error;
+            return false;
+        }
+        width_ = opts.width & ~3;   // the filter requires multiples of four
         height_ = opts.height & ~3;
         fps_ = opts.fps > 0 ? opts.fps : 30;
         if (width_ < 4 || height_ < 4) {
-            if (error) *error = "softcam needs at least a 4x4 image";
+            if (error) *error = "ON Webcam needs at least a 4x4 image";
             return false;
         }
         const size_t image_size = static_cast<size_t>(width_) * height_ * 3;
@@ -147,13 +218,13 @@ public:
                                         kSharedMemoryName);
         }
         if (mapping_ == nullptr) {
-            if (error) *error = "softcam shared memory unavailable";
+            if (error) *error = "ON Webcam shared memory unavailable";
             return false;
         }
         view_ = static_cast<uint8_t*>(MapViewOfFile(mapping_, FILE_MAP_READ | FILE_MAP_WRITE,
                                                     0, 0, total));
         if (view_ == nullptr) {
-            if (error) *error = "softcam MapViewOfFile failed";
+            if (error) *error = "ON Webcam MapViewOfFile failed";
             close();
             return false;
         }
@@ -223,7 +294,7 @@ public:
         opened_ = false;
     }
 
-    const char* backend() const override { return "softcam (DirectShow Softcam)"; }
+    const char* backend() const override { return "on-webcam (DirectShow ON Webcam)"; }
 
 private:
     struct Header {
@@ -237,7 +308,7 @@ private:
         uint8_t receiver_heartbeat;
         uint64_t frame_counter;
     };
-    static_assert(sizeof(Header) == 24, "softcam header must match the DLL layout");
+    static_assert(sizeof(Header) == 24, "ON Webcam header must match the DLL layout");
 
     struct Lock {
         explicit Lock(HANDLE handle) : handle_(handle) {
@@ -249,8 +320,8 @@ private:
         HANDLE handle_;
     };
 
-    static constexpr const char* kSharedMemoryName = "DirectShow Softcam/SharedMemory";
-    static constexpr const char* kMutexName = "DirectShow Softcam/NamedMutex";
+    static constexpr const char* kSharedMemoryName = "ON Webcam/SharedMemory";
+    static constexpr const char* kMutexName = "ON Webcam/NamedMutex";
 
     Header* header() { return reinterpret_cast<Header*>(view_); }
 

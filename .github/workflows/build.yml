@@ -47,6 +47,30 @@ jobs:
       - name: Build
         run: cmake --build build-ci --parallel
 
+      # ON Webcam: the DirectShow capture filter, built from the vendored MIT
+      # sources with MSVC (its project files need the Windows SDK, which the
+      # mingw toolchain above does not provide). It ships inside the package and
+      # on_virtualcam registers it per user at start-up, so the user installs
+      # nothing: no Softcam, no DLL copying, no administrator prompt.
+      - name: Build ON Webcam DirectShow filter
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          msbuild third_party\softcam\src\softcam\softcam.vcxproj ^
+            /p:Configuration=Release /p:Platform=x64 /m /nologo /v:minimal
+
+      - name: Install ON Webcam DLL into the package
+        run: |
+          set -e
+          mkdir -p dist/windows
+          dll="$(find third_party/softcam/src -name softcam.dll -path '*x64*' | head -1)"
+          if [ -z "$dll" ]; then
+            echo "softcam.dll was not produced"
+            exit 1
+          fi
+          cp -v "$dll" dist/windows/on_webcam.dll
+          test -f dist/windows/on_webcam.dll
+
       - name: Collect executables and runtime DLLs
         run: |
           set -e
@@ -79,6 +103,8 @@ jobs:
           # The glass desktop shell must exist in the package: without it the
           # suite still ships, but the "no console window" entry point is gone.
           test -f dist/windows/on_suite.exe
+          # Without the filter DLL the camera page would have nothing to register.
+          test -f dist/windows/on_webcam.dll
 
       # Loads the DLLs for real: catches missing runtime dependencies such as
       # SDL3.dll before the artifact is published. The distribution is copied

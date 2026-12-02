@@ -32,6 +32,25 @@ class OnSender(
     private val socket = DatagramSocket()
     private val sendLock = Any()
 
+    // A broadcast reaches every peer on the LAN but not the sending device, so
+    // the sender mirrors each datagram to loopback: a receiver running on the
+    // same phone still sees the stream (same rule as the desktop tools).
+    private val mirror: InetSocketAddress? =
+        if (isBroadcastAddress(host)) {
+            InetSocketAddress(InetAddress.getByName(LOOPBACK), port)
+        } else {
+            null
+        }
+
+    init {
+        // Unicast needs no flag; a directed/limited broadcast is refused
+        // without it on every Android version.
+        if (mirror != null) socket.broadcast = true
+    }
+
+    /** True for the limited broadcast (255.255.255.255) and x.y.z.255. */
+    val isBroadcast: Boolean get() = mirror != null
+
     @Volatile private var running = false
     private var controlThread: Thread? = null
 
@@ -122,16 +141,7 @@ class OnSender(
             System.arraycopy(header, 0, datagram, 0, OnProtocol.HEADER_SIZE)
 
             try {
-                synchronized(sendLock) {
-                    socket.send(
-                        DatagramPacket(
-                            datagram,
-                            OnProtocol.HEADER_SIZE + payloadSize,
-                            remote.address,
-                            port
-                        )
-                    )
-                }
+                transmit(datagram, OnProtocol.HEADER_SIZE + payloadSize)
                 fragmentsSent++
                 bytesSent += chunk.toLong()
             } catch (_: Exception) {
@@ -186,10 +196,16 @@ class OnSender(
 
     private fun sendRaw(datagram: ByteArray) {
         try {
-            synchronized(sendLock) {
-                socket.send(DatagramPacket(datagram, datagram.size, remote.address, port))
-            }
+            transmit(datagram, datagram.size)
         } catch (_: Exception) {
+        }
+    }
+
+    /** One datagram to the destination, plus the loopback copy when broadcasting. */
+    private fun transmit(datagram: ByteArray, length: Int) {
+        synchronized(sendLock) {
+            socket.send(DatagramPacket(datagram, length, remote))
+            mirror?.let { target -> socket.send(DatagramPacket(datagram, length, target)) }
         }
     }
 
@@ -282,6 +298,19 @@ class OnSender(
         }
         controlThread?.join(500)
         controlThread = null
+    }
+
+    companion object {
+        const val BROADCAST = "255.255.255.255"
+        private const val LOOPBACK = "127.0.0.1"
+
+        fun isBroadcastAddress(host: String): Boolean {
+            val parts = host.split(".")
+            if (parts.size != 4) return false
+            val octets = parts.map { part -> part.toIntOrNull() ?: return false }
+            if (octets.any { it !in 0..255 }) return false
+            return octets.all { it == 255 } || octets[3] == 255
+        }
     }
 }
 

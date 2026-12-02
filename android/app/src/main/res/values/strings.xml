@@ -4,7 +4,7 @@
     <string name="subtitle">Screen + system audio over ON (HEVC / Opus, UDP)</string>
     <string name="mode_sender">Sender</string>
     <string name="mode_receiver">Receiver</string>
-    <string name="hint_ip">Receptor IPv4</string>
+    <string name="hint_ip">IPv4 o broadcast 255.255.255.255</string>
     <string name="hint_port">Puerto</string>
     <string name="profile">Perfil</string>
     <string name="start">Iniciar</string>
