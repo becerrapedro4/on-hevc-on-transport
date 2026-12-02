@@ -561,24 +561,24 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
             const uint64_t nacks_now = nacks_received.load();
             const uint64_t nacks_delta = nacks_now - last_nacks;
             last_nacks = nacks_now;
-            bool congested = (loss > 0.02) || (nacks_delta > 0) ||
-                             (have_baseline && rtt_now > baseline_rtt_ms * 1.5);
+            bool congested = (loss > 0.05) || (nacks_delta > 2) ||
+                             (have_baseline && rtt_now > baseline_rtt_ms * 2.0);
             if (congested) {
                 target_bitrate *= 0.8;
                 if (target_bitrate < min_bitrate) target_bitrate = min_bitrate;
                 stable_intervals = 0;
             } else {
                 ++stable_intervals;
-                if (stable_intervals >= 3) {
+                if (stable_intervals >= 2) {
                     target_bitrate *= 1.1;
                     if (target_bitrate > max_bitrate) target_bitrate = max_bitrate;
                     stable_intervals = 0;
                 }
             }
-            // map target bitrate to frame-skip factor
+            // map target bitrate to frame-skip factor (conservative)
             if (target_bitrate >= max_bitrate * 0.99) skip_mod = 1;
             else if (target_bitrate >= max_bitrate * 0.5) skip_mod = 2;
-            else skip_mod = 4;
+            else skip_mod = 2;
             (void)rtt_now;
             const double encode_fps = encode_rate.tick(stamp);
             const double bitrate = static_cast<double>(bytes_sent - last_bytes) * 8.0 *
