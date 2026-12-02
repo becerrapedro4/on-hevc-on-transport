@@ -52,18 +52,28 @@ jobs:
       # mingw toolchain above does not provide). It ships inside the package and
       # on_virtualcam registers it per user at start-up, so the user installs
       # nothing: no Softcam, no DLL copying, no administrator prompt.
-      # setup-msbuild puts the runner's own MSBuild on PATH: the installation
-      # path and edition differ between images, so nothing is hard-coded.
-      - name: Set up MSBuild
-        uses: microsoft/setup-msbuild@v2
-
+      # The installation path and edition differ between images, so MSBuild is
+      # located with vswhere instead of hard-coding a Visual Studio folder. The
+      # MSYS2 shell of the other steps does not inherit it, hence PowerShell.
       - name: Build ON Webcam DirectShow filter
+        shell: pwsh
         run: |
-          set -e
-          msbuild third_party/softcam/src/softcam/softcam.vcxproj \
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          if (-not (Test-Path $vswhere)) { throw "vswhere.exe not found" }
+          $msbuild = & $vswhere -latest -products * `
+            -requires Microsoft.Component.MSBuild `
+            -find 'MSBuild\**\Bin\MSBuild.exe' |
+            Select-Object -First 1
+          if (-not $msbuild) { throw "MSBuild.exe not found" }
+          Write-Host "using $msbuild"
+          & $msbuild third_party/softcam/src/softcam/softcam.vcxproj `
             -p:Configuration=Release -p:Platform=x64 -m -nologo -v:minimal
-          # The filter is a DLL with no console output; prove it was produced.
-          find third_party/softcam/src -name softcam.dll -path '*x64*' | head -1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $dll = Get-ChildItem third_party/softcam/src -Recurse -Filter softcam.dll |
+            Where-Object { $_.FullName -like '*x64*' } |
+            Select-Object -First 1
+          if (-not $dll) { throw "softcam.dll was not produced" }
+          Write-Host "built $($dll.FullName)"
 
       - name: Install ON Webcam DLL into the package
         run: |
