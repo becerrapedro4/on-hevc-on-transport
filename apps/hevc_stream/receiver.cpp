@@ -301,6 +301,9 @@ struct Assembly {
     uint32_t capture_ts = 0;
     int64_t first_ms = 0;
     bool keyframe = false;
+    // Fase 1A tuning: per-frame NACK state
+    bool nack_sent = false;
+    int64_t nack_sent_ms = 0;
 };
 
 // One sender seen on the port. Reassembly is per sender on purpose: frame ids
@@ -595,6 +598,32 @@ int main(int argc, char** argv) {
                     ++it;
                 } else {
                     ++it;
+                }
+            }
+        }
+
+        // Fase 1A tuning: per-frame NACK for incomplete frames (fragment loss)
+        for (auto& src_entry : sources) {
+            Source& st = src_entry.second;
+            if (now - st.last_ms > kSourceIdleMs) continue;
+            const int64_t nack_trigger = std::max<int64_t>(20, std::min<int64_t>(50, static_cast<int64_t>(rtt.value() * 2.0 + 10.0)));
+            for (auto& kv : st.pending) {
+                Assembly& assembly = kv.second;
+                if (assembly.got == assembly.count) continue;
+                if (assembly.nack_sent && (now - assembly.nack_sent_ms) < 100) continue;
+                if ((now - assembly.first_ms) < nack_trigger) continue;
+                // try FEC recovery once more before NACK
+                // (parity may have arrived after the fragment)
+                // send NACK for the whole frame
+                const uint32_t frame_id = static_cast<uint32_t>(kv.first & 0xFFFFFFFFu);
+                const uint32_t stream_id = static_cast<uint32_t>(kv.first >> 32);
+                on::Header nack_header;
+                nack_header.type = on::PacketType::Nack;
+                nack_header.stream_id = static_cast<uint16_t>(stream_id == 0 ? 1 : stream_id);
+                nack_header.frame_id = frame_id;
+                if (endpoint.send_to_peer(nack_header, nullptr, 0)) {
+                    assembly.nack_sent = true;
+                    assembly.nack_sent_ms = now;
                 }
             }
         }
