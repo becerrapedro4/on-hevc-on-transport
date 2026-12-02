@@ -1,0 +1,26 @@
+=== ON HEVC Sender ===
+source.............. pattern
+remote.............. 127.0.0.1:5002
+video............... 320x240 @ 15 fps, GOP 60
+encoder............. libx265, preset ultrafast, target 0.50 Mbps (CBR/vbv), no B-frames
+fragmentation....... ON DATA packets, fragment header 10 B, chunk 1180 B
+[HEVC] encoder: libx265 320x240 @15/1 fps, target 500 kbps, max 500 kbps, GOP 60, bframes 0, low-latency on
+ON transport........ UDP local port 53048 -> 127.0.0.1:5002 (LAN profile)
+[encoder] keyframe with VPS/SPS/PPS in-band (nal types 32/33/34) at frame 0
+[TX] cap 16.0 fps | enc 13.0 fps | 0.44 Mbps | enc 0.4 ms | rtt 0.20 ms | frames 13 | frags 55 | enc-drop 3 | cap-drop 0
+[TX] cap 15.0 fps | enc 15.0 fps | 0.45 Mbps | enc 0.0 ms | rtt 0.17 ms | frames 29 | frags 115 | enc-drop 3 | cap-drop 0
+[TX] cap 15.0 fps | enc 15.0 fps | 0.49 Mbps | enc 1.0 ms | rtt 0.17 ms | frames 44 | frags 175 | enc-drop 3 | cap-drop 0
+
+=== ON HEVC Sender summary ===
+elapsed............... 3.936 s
+frames captured....... 60
+frames encoded........ 57
+frames without packet. 3
+keyframes............. 1
+HEVC bytes sent....... 224216 (0.214 MiB)
+ON fragments sent..... 224
+average bitrate....... 0.456 Mbps
+encode latency (avg).. 0.00 ms
+RTT (avg, 8 probes) 0.167 ms
+capture drops......... 0
+VPS/SPS/PPS........... confirmed in-band

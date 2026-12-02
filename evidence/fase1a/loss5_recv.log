@@ -1,0 +1,778 @@
+=== ON HEVC Receiver ===
+listening........... UDP 0.0.0.0:5002 (ON v1, LAN profile)
+frame expiry........ 100 ms
+display............. SDL2 window disabled
+sources............. keys 1-9 select, 0 = newest; stdin accepts "select <ip:port>"
+[HEVC] decoder: hevc (software, low latency)
+waiting for HEVC over ON...
+[SOURCES] none
+[RX] rx 0.0 fps | dec 0.0 fps | 0.00 Mbps | dec 0.0 ms | rtt 0.00 ms | loss 0.00% (0/0 frags) | incomplete 0 | dup 0 | frames 0/0 | source (auto)
+[SOURCES] none
+[RX] rx 0.0 fps | dec 0.0 fps | 0.00 Mbps | dec 0.0 ms | rtt 0.00 ms | loss 0.00% (0/0 frags) | incomplete 0 | dup 0 | frames 0/0 | source (auto)
+[SRC] nuevo emisor 127.0.0.1:53048 (1 en total)
+[SOURCES] 127.0.0.1:53048|11.7|0.39|1
+[RX] rx 11.0 fps | dec 11.0 fps | 0.36 Mbps | dec 0.2 ms | rtt 0.00 ms | loss 0.00% (49/49 frags) | incomplete 0 | dup 0 | frames 11/12 | source 127.0.0.1:53048
+[hevc @ 000001c644f7eb40] Duplicate POC in a sequence: 18.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Duplicate POC in a sequence: 18.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Duplicate POC in a sequence: 18.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Duplicate POC in a sequence: 18.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Duplicate POC in a sequence: 18.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Duplicate POC in a sequence: 18.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Duplicate POC in a sequence: 18.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Duplicate POC in a sequence: 18.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 21
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 22
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 23
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 24
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 25
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[SOURCES] 127.0.0.1:53048|10.8|1.47|1
+[RX] rx 38.3 fps | dec 10.8 fps | 1.47 Mbps | dec 0.0 ms | rtt 0.80 ms | loss 0.00% (244/244 frags) | incomplete 0 | dup 6 | frames 50/51 | source 127.0.0.1:53048
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 26
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 27
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 28
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 29
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 31
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 32
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 33
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 34
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 35
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 36
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 37
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 38
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[SOURCES] 127.0.0.1:53048|0.0|3.60|1
+[RX] rx 90.0 fps | dec 0.0 fps | 3.60 Mbps | dec 0.0 ms | rtt 0.16 ms | loss 0.00% (697/697 frags) | incomplete 0 | dup 8 | frames 140/144 | source 127.0.0.1:53048
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 41
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 42
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 43
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 44
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 45
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 46
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 47
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 48
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 17
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 49
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 50
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 39
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 40
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[hevc @ 000001c644f7eb40] Could not find ref with POC 30
+[hevc @ 000001c644f7eb40] Error constructing the frame RPS.
+[hevc @ 000001c644f7eb40] Skipping invalid undecodable NALU: 1
+[SOURCES] 127.0.0.1:53048|0.0|6.79|1
+[RX] rx 175.0 fps | dec 0.0 fps | 6.79 Mbps | dec 0.0 ms | rtt 0.03 ms | loss 0.26% (1538/1542 frags) | incomplete 1 | dup 8 | frames 315/319 | source 127.0.0.1:53048
+
+=== Receiver summary ===
+elapsed............... 6.032 s
+frames started........ 319
+frames completed...... 315
+frames decoded........ 22
+incomplete frames..... 4
+decode failures....... 248
+fragments............. 1543 / 1556 (loss 0.84%)
+duplicate fragments... 8
+malformed packets..... 0
+bytes received........ 1530153
+sources seen.......... 1
+source switches....... 0
+  127.0.0.1:53048        decoded 22, dropped 4, 1530153 bytes
+average bitrate....... 2.029 Mbps
+decode latency (avg).. 0.01 ms
+RTT (avg, 4 probes) 0.032 ms
+HEVC access units..... 0 (0 bytes written to -)
+VPS/SPS/PPS in stream. 0 / 0 / 0
+snapshots written..... 0
+window................ headless
