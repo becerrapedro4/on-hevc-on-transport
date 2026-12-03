@@ -57,6 +57,12 @@ public:
     bool unprotect(const uint8_t* data, size_t len,
                    std::vector<uint8_t>& out, std::string* error = nullptr);
 
+    // Use a fixed identity instead of a throw-away certificate: PEM encoded
+    // certificate chain and private key. Must be set before start*(). The
+    // fingerprint a pinned peer is expected to hold is the one of this
+    // certificate, so it survives across processes.
+    void setIdentity(std::string cert_pem, std::string key_pem);
+
     // Pin the peer certificate: SHA-256 of its DER encoding as hex (colons,
     // spaces and hyphens are ignored, case-insensitive). Must be set before
     // handshake(). When set, the handshake fails unless the peer presents
@@ -94,6 +100,8 @@ private:
     void* srtp_out_ = nullptr;  // srtp_t
     std::vector<uint8_t> key_in_;
     std::vector<uint8_t> key_out_;
+    std::string identity_cert_pem_;     // fixed identity (empty = generated)
+    std::string identity_key_pem_;
     std::string expected_fingerprint_;  // pinned (hex, normalized lazily)
     std::string local_fingerprint_;     // our own certificate
     std::string peer_fingerprint_;      // what the peer actually presented

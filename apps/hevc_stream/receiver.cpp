@@ -17,6 +17,7 @@
 #include "hevc_codec.h"
 #include "metrics.h"
 #include "on_udp.h"
+#include "secure_channel.h"
 
 #include <algorithm>
 #include <atomic>
@@ -60,6 +61,12 @@ struct Options {
     std::string record_file;
     std::string save_hevc;  // dump the access units exactly as received over ON
     bool window = true;
+    // Fase 1C: DTLS-SRTP on the media path, pinned to the sender certificate.
+    bool secure = false;
+    std::string peer_fingerprint;
+    std::string cert_file;
+    std::string key_file;
+    bool print_fingerprint = false;
 };
 
 void print_usage(const char* argv0) {
@@ -77,6 +84,12 @@ void print_usage(const char* argv0) {
         "  --record <file>        append decoded I420 frames to file\n"
         "  --save-hevc <file>     write the HEVC access units received over ON\n"
         "  --no-window            do not open a video window\n"
+        "  --secure               protect the media path with DTLS-SRTP\n"
+        "  --peer-fingerprint <hex>\n"
+        "                         SHA-256 pin of the sender certificate\n"
+        "  --cert <pem>           own certificate for the secure session\n"
+        "  --key <pem>            own private key for the secure session\n"
+        "  --print-fingerprint    print this receiver's SHA-256 identity and exit\n"
         "  --help                 show this help\n"
         "\n"
         "Multiple senders: keys 1-9 in the video window pick a source, 0 follows\n"
@@ -120,10 +133,28 @@ bool parse_args(int argc, char** argv, Options& opt) {
             const char* v = next("--save-hevc"); if (!v) return false; opt.save_hevc = v;
         } else if (arg == "--no-window") {
             opt.window = false;
+        } else if (arg == "--secure") {
+            opt.secure = true;
+        } else if (arg == "--peer-fingerprint") {
+            const char* v = next("--peer-fingerprint"); if (!v) return false; opt.peer_fingerprint = v;
+        } else if (arg == "--cert") {
+            const char* v = next("--cert"); if (!v) return false; opt.cert_file = v;
+        } else if (arg == "--key") {
+            const char* v = next("--key"); if (!v) return false; opt.key_file = v;
+        } else if (arg == "--print-fingerprint") {
+            opt.print_fingerprint = true;
         } else {
             std::fprintf(stderr, "unknown option: %s\n", arg.c_str());
             return false;
         }
+    }
+    if (opt.secure && opt.peer_fingerprint.empty()) {
+        std::fprintf(stderr, "--secure requires --peer-fingerprint\n");
+        return false;
+    }
+    if (!opt.cert_file.empty() != !opt.key_file.empty()) {
+        std::fprintf(stderr, "--cert and --key must be given together\n");
+        return false;
     }
     return true;
 }
@@ -344,6 +375,15 @@ int main(int argc, char** argv) {
     std::signal(SIGINT, handle_signal);
     std::signal(SIGTERM, handle_signal);
 
+    if (opt.print_fingerprint) {
+        std::string fingerprint_error;
+        if (!on::printIdentityFingerprint(opt.cert_file, opt.key_file, &fingerprint_error)) {
+            std::fprintf(stderr, "%s\n", fingerprint_error.c_str());
+            return 1;
+        }
+        return 0;
+    }
+
     on::UdpEndpoint endpoint;
     std::string error;
     if (!endpoint.open(static_cast<uint16_t>(opt.port), &error)) {
@@ -361,6 +401,31 @@ int main(int argc, char** argv) {
 #endif
     std::printf("sources............. keys 1-9 select, 0 = newest; stdin accepts "
                 "\"select <ip:port>\"\n");
+
+    // Fase 1C: DTLS-SRTP. The handshake runs before the media loop, so every
+    // datagram that reaches the reassembly code has already been authenticated.
+    on::SecureChannel secure;
+    if (opt.secure) {
+        secure.enable();
+        secure.setIdentity(opt.cert_file, opt.key_file);
+        secure.setPeerFingerprint(opt.peer_fingerprint);
+        if (!secure.beginServer(endpoint, &error)) {
+            std::fprintf(stderr, "dtls-srtp: %s\n", error.c_str());
+            return 1;
+        }
+        std::printf("dtls-srtp........... identity %s\n",
+                    secure.localFingerprint().c_str());
+        std::printf("dtls-srtp........... pinned peer %s\n",
+                    opt.peer_fingerprint.c_str());
+        std::fflush(stdout);
+        if (!secure.handshake(10000, &error)) {
+            std::fprintf(stderr, "dtls-srtp handshake failed: %s\n", error.c_str());
+            return 1;
+        }
+        std::printf("dtls-srtp........... handshake complete, peer %s\n",
+                    secure.peerFingerprint().c_str());
+        std::fflush(stdout);
+    }
 
     ON::Codec::CodecConfig codec_config;
     codec_config.type = ON::Codec::CodecType::HEVC;
@@ -578,7 +643,7 @@ int main(int argc, char** argv) {
         }
 
         on::Packet packet;
-        const int status = endpoint.receive(packet, 20);
+        const int status = secure.receive(endpoint, packet, 20);
         const int64_t now = on::steady_ms();
         if (status < 0) break;
         expire_frames(now);
@@ -593,7 +658,7 @@ int main(int argc, char** argv) {
                 nack_header.type = on::PacketType::Nack;
                 nack_header.stream_id = 1;
                 nack_header.frame_id = it->first;
-                if (endpoint.send_to_peer(nack_header, nullptr, 0)) {
+                if (secure.sendToPeer(endpoint, nack_header, nullptr, 0)) {
                     it->second = now + 200; // resend at most every 200 ms
                     ++it;
                 } else {
@@ -621,7 +686,7 @@ int main(int argc, char** argv) {
                 nack_header.type = on::PacketType::Nack;
                 nack_header.stream_id = static_cast<uint16_t>(stream_id == 0 ? 1 : stream_id);
                 nack_header.frame_id = frame_id;
-                if (endpoint.send_to_peer(nack_header, nullptr, 0)) {
+                if (secure.sendToPeer(endpoint, nack_header, nullptr, 0)) {
                     assembly.nack_sent = true;
                     assembly.nack_sent_ms = now;
                 }
@@ -768,7 +833,7 @@ int main(int argc, char** argv) {
                     uint8_t payload[5];
                     payload[0] = on::kHeartbeatReply;
                     std::memcpy(payload + 1, &loss_x1000, 4);
-                    endpoint.send_to_peer(reply, payload, 5);
+                    secure.sendToPeer(endpoint, reply, payload, 5);
                 } else if (packet.payload[0] == on::kHeartbeatReply) {
                     PingEntry& entry = pings[packet.header.seq_num % 64];
                     if (entry.valid && entry.seq == packet.header.seq_num) {
@@ -856,7 +921,7 @@ int main(int argc, char** argv) {
             header.seq_num = ping_seq;
             header.timestamp = static_cast<uint32_t>(now);
             const uint8_t kind = on::kHeartbeatRequest;
-            if (endpoint.send_to_peer(header, &kind, 1)) {
+            if (secure.sendToPeer(endpoint, header, &kind, 1)) {
                 PingEntry& entry = pings[ping_seq % 64];
                 entry.seq = ping_seq;
                 entry.sent_ms = now;

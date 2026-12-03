@@ -84,6 +84,14 @@ struct SenderOptions {
     int loss_pct = 0;     // Fase 1A: injected packet loss for testing (0..100)
     bool fec_enabled = true; // Fase 1A: XOR FEC, 1 parity per up-to-8 fragments
     bool congestion_enabled = true; // Fase 1B: AIMD congestion control + adaptive bitrate
+    // Fase 1C: DTLS-SRTP on the media path. peer_fingerprint is the SHA-256
+    // fingerprint of the receiver certificate, pinned before any SRTP key is
+    // exported. cert_file/key_file are the sender identity in PEM form (empty =
+    // throw-away certificate). Secure mode requires a unicast remote.
+    bool secure = false;
+    std::string peer_fingerprint;
+    std::string cert_file;
+    std::string key_file;
 };
 
 // Runs capture -> HEVC encode -> ON fragmentation -> UDP until the source ends,

@@ -7,6 +7,7 @@
 // ============================================================================
 
 #include "capture_source.h"
+#include "secure_channel.h"
 #include "sender_pipeline.h"
 
 #include <cstdio>
@@ -33,6 +34,12 @@ struct Options {
     bool fec_enabled = true;
     bool congestion_enabled = true;
     std::string camera;   // empty = test pattern
+    // Fase 1C: DTLS-SRTP on the media path, pinned to the receiver certificate.
+    bool secure = false;
+    std::string peer_fingerprint;
+    std::string cert_file;
+    std::string key_file;
+    bool print_fingerprint = false;
 };
 
 void print_usage(const char* argv0) {
@@ -59,6 +66,13 @@ void print_usage(const char* argv0) {
         "  --loss <pct>         inject packet loss (0-100) for testing\n"
         "  --no-fec             disable XOR FEC\n"
         "  --no-cc              disable congestion control / adaptive bitrate\n"
+        "  --secure             protect the media path with DTLS-SRTP (needs a\n"
+        "                       unicast --remote)\n"
+        "  --peer-fingerprint <hex>\n"
+        "                       SHA-256 pin of the receiver certificate\n"
+        "  --cert <pem>         own certificate for the secure session\n"
+        "  --key <pem>          own private key for the secure session\n"
+        "  --print-fingerprint  print this sender's SHA-256 identity and exit\n"
         "  --help               show this help\n",
         argv0);
 }
@@ -110,6 +124,16 @@ bool parse_args(int argc, char** argv, Options& opt) {
             opt.congestion_enabled = false;
         } else if (arg == "--camera") {
             const char* v = next("--camera"); if (!v) return false; opt.camera = v;
+        } else if (arg == "--secure") {
+            opt.secure = true;
+        } else if (arg == "--peer-fingerprint") {
+            const char* v = next("--peer-fingerprint"); if (!v) return false; opt.peer_fingerprint = v;
+        } else if (arg == "--cert") {
+            const char* v = next("--cert"); if (!v) return false; opt.cert_file = v;
+        } else if (arg == "--key") {
+            const char* v = next("--key"); if (!v) return false; opt.key_file = v;
+        } else if (arg == "--print-fingerprint") {
+            opt.print_fingerprint = true;
         } else {
             std::fprintf(stderr, "unknown option: %s\n", arg.c_str());
             return false;
@@ -123,6 +147,19 @@ bool parse_args(int argc, char** argv, Options& opt) {
         std::fprintf(stderr, "fps must be 1..240\n");
         return false;
     }
+    if (opt.secure && opt.peer_fingerprint.empty()) {
+        std::fprintf(stderr, "--secure requires --peer-fingerprint\n");
+        return false;
+    }
+    if (opt.secure &&
+        (opt.remote_ip == "255.255.255.255" || opt.remote_ip.rfind("255.255.255", 0) == 0)) {
+        std::fprintf(stderr, "--secure needs a unicast --remote (no broadcast pinning)\n");
+        return false;
+    }
+    if (!opt.cert_file.empty() != !opt.key_file.empty()) {
+        std::fprintf(stderr, "--cert and --key must be given together\n");
+        return false;
+    }
     return true;
 }
 
@@ -133,6 +170,15 @@ int main(int argc, char** argv) {
     if (!parse_args(argc, argv, opt)) {
         print_usage(argv[0]);
         return 1;
+    }
+
+    if (opt.print_fingerprint) {
+        std::string fingerprint_error;
+        if (!on::printIdentityFingerprint(opt.cert_file, opt.key_file, &fingerprint_error)) {
+            std::fprintf(stderr, "%s\n", fingerprint_error.c_str());
+            return 1;
+        }
+        return 0;
     }
 
     on::SenderOptions sender;
@@ -152,6 +198,10 @@ int main(int argc, char** argv) {
     sender.loss_pct = opt.loss_pct;
     sender.fec_enabled = opt.fec_enabled;
     sender.congestion_enabled = opt.congestion_enabled;
+    sender.secure = opt.secure;
+    sender.peer_fingerprint = opt.peer_fingerprint;
+    sender.cert_file = opt.cert_file;
+    sender.key_file = opt.key_file;
 
     if (!opt.camera.empty()) {
         on::CaptureFrameSource source("camera:" + opt.camera, opt.width, opt.height, opt.fps);

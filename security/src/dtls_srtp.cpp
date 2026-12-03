@@ -198,6 +198,11 @@ void DtlsSrtpSession::setPeerFingerprint(std::string sha256_hex) {
     expected_fingerprint_ = std::move(sha256_hex);
 }
 
+void DtlsSrtpSession::setIdentity(std::string cert_pem, std::string key_pem) {
+    identity_cert_pem_ = std::move(cert_pem);
+    identity_key_pem_ = std::move(key_pem);
+}
+
 bool DtlsSrtpSession::startServer(int fd, std::string* error) {
     close();
     fd_ = fd;
@@ -230,6 +235,31 @@ bool DtlsSrtpSession::createContext(std::string* error) {
 
     EVP_PKEY* pkey = nullptr;
     X509* cert = nullptr;
+    if (!identity_cert_pem_.empty() || !identity_key_pem_.empty()) {
+        // Fixed identity: the fingerprint is stable across processes, which is
+        // what makes certificate pinning usable outside a single handshake.
+        if (identity_cert_pem_.empty() || identity_key_pem_.empty()) {
+            SSL_CTX_free(ctx);
+            setError(error, "identity needs both a certificate and a private key");
+            return false;
+        }
+        if (SSL_CTX_use_certificate_chain_file(ctx, identity_cert_pem_.c_str()) != 1 ||
+            SSL_CTX_use_PrivateKey_file(ctx, identity_key_pem_.c_str(),
+                                        SSL_FILETYPE_PEM) != 1 ||
+            SSL_CTX_check_private_key(ctx) != 1) {
+            SSL_CTX_free(ctx);
+            setError(error, "cannot load identity " + identity_cert_pem_ + " / " +
+                                identity_key_pem_);
+            return false;
+        }
+        const X509* loaded = SSL_CTX_get0_certificate(ctx);
+        local_fingerprint_ = (loaded != nullptr) ? certFingerprint(loaded) : std::string();
+        if (local_fingerprint_.empty()) {
+            SSL_CTX_free(ctx);
+            setError(error, "cannot fingerprint the identity certificate");
+            return false;
+        }
+    } else {
     if (!makeSelfSignedCert(&pkey, &cert, error)) {
         SSL_CTX_free(ctx);
         return false;
@@ -244,6 +274,7 @@ bool DtlsSrtpSession::createContext(std::string* error) {
         SSL_CTX_free(ctx);
         setError(error, "SSL_CTX_use_certificate/use_PrivateKey failed");
         return false;
+    }
     }
 
     SSL* ssl = SSL_new(ctx);

@@ -57,12 +57,18 @@ if(ON_CODEC)
     add_subdirectory(codec)
 endif()
 
+# Fase 1C: the security module is configured before apps/ so the suite's sender
+# and receiver can link it for their --secure media path.
+if(ON_SECURITY AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/security/CMakeLists.txt")
+    add_subdirectory(security)
+endif()
+
 if(ON_APPS)
     add_subdirectory(apps)
 endif()
 
 # Optional modules: only configured when their sources are present.
-foreach(module audio sdk integrations servers tools tests security)
+foreach(module audio sdk integrations servers tools tests)
     string(TOUPPER "${module}" upper)
     if(ON_${upper} AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${module}/CMakeLists.txt")
         add_subdirectory(${module})

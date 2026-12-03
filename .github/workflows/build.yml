@@ -164,6 +164,12 @@ jobs:
           set -e
           ./build-ci/security/on_secure_test.exe
 
+      - name: Secure media path test (Fase 1C, pinned fingerprints)
+        run: |
+          set -e
+          chmod +x scripts/secure_media_test.sh
+          DIR="$PWD/dist/windows" scripts/secure_media_test.sh --frames 60
+
       - name: Upload Windows executables
         uses: actions/upload-artifact@v4
         with:

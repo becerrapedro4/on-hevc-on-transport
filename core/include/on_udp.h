@@ -110,8 +110,20 @@ public:
     // Send back to the peer that produced the last received packet
     bool send_to_peer(const Header& header, const uint8_t* payload, size_t len);
 
+    // Raw datagram I/O for the optional secure layer (DTLS-SRTP): the ON
+    // framing is already inside the encrypted datagram, so no header is
+    // parsed or added here. send_datagram() goes to the remote endpoint,
+    // send_datagram_to_peer() to the last sender. Broadcast mirroring is not
+    // applied: a secure session always runs against one address.
+    bool send_datagram(const uint8_t* data, size_t len);
+    bool send_datagram_to_peer(const uint8_t* data, size_t len);
+
     // Receive one datagram. Returns 1 on success, 0 on timeout, -1 on error.
     int receive(Packet& out, int timeout_ms);
+
+    // Receive one raw datagram (secure layer). Returns the datagram size,
+    // 0 on timeout, -1 on error. The peer address is recorded like receive().
+    int receive_datagram(uint8_t* data, size_t capacity, int timeout_ms);
 
     uint16_t local_port() const { return local_port_; }
     int fd() const { return fd_; }

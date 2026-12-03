@@ -3,6 +3,7 @@
 #include "hevc_codec.h"
 #include "metrics.h"
 #include "on_udp.h"
+#include "secure_channel.h"
 #include "test_pattern.h"
 
 #include <algorithm>
@@ -231,6 +232,31 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
     }
     std::printf("ON transport........ UDP local port %u -> %s:%d (LAN profile)\n",
                 endpoint.local_port(), options.remote_ip.c_str(), options.port);
+
+    // Fase 1C: DTLS-SRTP with a pinned peer certificate. The handshake runs
+    // before capture starts, so every media datagram is already protected.
+    SecureChannel secure;
+    if (options.secure) {
+        secure.enable();
+        secure.setIdentity(options.cert_file, options.key_file);
+        secure.setPeerFingerprint(options.peer_fingerprint);
+        if (!secure.beginClient(endpoint, options.remote_ip,
+                                static_cast<uint16_t>(options.port), &error)) {
+            std::fprintf(stderr, "dtls-srtp: %s\n", error.c_str());
+            return 1;
+        }
+        std::printf("dtls-srtp........... identity %s\n",
+                    secure.localFingerprint().c_str());
+        std::printf("dtls-srtp........... pinned peer %s\n",
+                    options.peer_fingerprint.c_str());
+        std::fflush(stdout);
+        if (!secure.handshake(10000, &error)) {
+            std::fprintf(stderr, "dtls-srtp handshake failed: %s\n", error.c_str());
+            return 1;
+        }
+        std::printf("dtls-srtp........... handshake complete, peer %s\n",
+                    secure.peerFingerprint().c_str());
+    }
     std::fflush(stdout);
 
     FrameQueue queue;
@@ -322,7 +348,7 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
             entry.sent_ms = steady_ms();
             entry.valid = true;
         }
-        endpoint.send(header, &kind, 1);
+        secure.send(endpoint, header, &kind, 1);
         ++ping_seq;
     };
 
@@ -331,7 +357,9 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
     std::thread control_thread([&] {
         while (!g_stop) {
             Packet packet;
-            const int status = endpoint.receive(packet, 100);
+            // Fase 1C: the peer's replies are SRTP-protected too, so the control
+            // thread has to read through the channel as well.
+            const int status = secure.receive(endpoint, packet, 100);
             if (status != 1) continue;
             if (packet.header.type == PacketType::Nack) {
                 nacks_received.fetch_add(1);
@@ -368,7 +396,7 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
                         header.seq_num = seq_num++;
                         header.timestamp = sf.timestamp;
                         header.payload_len = static_cast<uint16_t>(payload.size());
-                        endpoint.send(header, payload.data(), payload.size());
+                        secure.send(endpoint, header, payload.data(), payload.size());
                     }
                 }
                 continue;
@@ -391,7 +419,7 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
             } else if (packet.payload[0] == kHeartbeatRequest) {
                 Header reply = packet.header;
                 const uint8_t kind = kHeartbeatReply;
-                endpoint.send_to_peer(reply, &kind, 1);
+                secure.sendToPeer(endpoint, reply, &kind, 1);
             }
         }
     });
@@ -482,7 +510,7 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
                 bool drop = (options.loss_pct > 0) &&
                             ((std::rand() % 100) < options.loss_pct);
                 if (!drop) {
-                    if (!endpoint.send(header, payload.data(), payload.size())) {
+                    if (!secure.send(endpoint, header, payload.data(), payload.size())) {
                         std::fprintf(stderr, "[sender] sendto failed\n");
                     }
                 }
@@ -514,7 +542,8 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
                         fec_payload[0] = fec_group_number++;
                         fec_payload[1] = static_cast<uint8_t>(fec_group.size());
                         std::memcpy(fec_payload.data() + 2, parity.data(), kMaxChunk);
-                        endpoint.send(fec_header, fec_payload.data(), fec_payload.size());
+                        secure.send(endpoint, fec_header, fec_payload.data(),
+                                    fec_payload.size());
                         fec_group.clear();
                         fec_group_started = false;
                     }
@@ -536,7 +565,7 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
                 fec_payload[0] = fec_group_number;
                 fec_payload[1] = static_cast<uint8_t>(fec_group.size());
                 std::memcpy(fec_payload.data() + 2, parity.data(), kMaxChunk);
-                endpoint.send(fec_header, fec_payload.data(), fec_payload.size());
+                secure.send(endpoint, fec_header, fec_payload.data(), fec_payload.size());
                 fec_group.clear();
             }
 

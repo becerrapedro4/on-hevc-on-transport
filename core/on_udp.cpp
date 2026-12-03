@@ -256,6 +256,30 @@ bool UdpEndpoint::send_to_peer(const Header& header, const uint8_t* payload, siz
     return send_addr(header, payload, len, peer_, "peer");
 }
 
+bool UdpEndpoint::send_datagram(const uint8_t* data, size_t len) {
+    if (fd_ < 0 || !remote_valid_) return false;
+    const ssize_t sent = ::sendto(fd_, reinterpret_cast<const char*>(data),
+                                  static_cast<int>(len), 0,
+                                  reinterpret_cast<const sockaddr*>(&remote_),
+                                  sizeof(remote_));
+    if (sent < 0) return false;
+    packets_sent_++;
+    bytes_sent_ += static_cast<uint64_t>(sent);
+    return true;
+}
+
+bool UdpEndpoint::send_datagram_to_peer(const uint8_t* data, size_t len) {
+    if (fd_ < 0 || !peer_valid_) return false;
+    const ssize_t sent = ::sendto(fd_, reinterpret_cast<const char*>(data),
+                                  static_cast<int>(len), 0,
+                                  reinterpret_cast<const sockaddr*>(&peer_),
+                                  sizeof(peer_));
+    if (sent < 0) return false;
+    packets_sent_++;
+    bytes_sent_ += static_cast<uint64_t>(sent);
+    return true;
+}
+
 int UdpEndpoint::receive(Packet& out, int timeout_ms) {
     if (fd_ < 0) return -1;
 
@@ -303,6 +327,44 @@ int UdpEndpoint::receive(Packet& out, int timeout_ms) {
     packets_received_++;
     bytes_received_ += static_cast<uint64_t>(received);
     return 1;
+}
+
+int UdpEndpoint::receive_datagram(uint8_t* data, size_t capacity, int timeout_ms) {
+    if (fd_ < 0) return -1;
+
+    fd_set read_set;
+    FD_ZERO(&read_set);
+    FD_SET(fd_, &read_set);
+
+    timeval tv{};
+    tv.tv_sec = timeout_ms / 1000;
+    tv.tv_usec = (timeout_ms % 1000) * 1000;
+
+#ifdef _WIN32
+    const int ready = select(0, &read_set, nullptr, nullptr, &tv);
+#else
+    const int ready = select(fd_ + 1, &read_set, nullptr, nullptr, &tv);
+#endif
+    if (ready == 0) return 0;
+    if (ready < 0) {
+#ifndef _WIN32
+        if (errno == EINTR) return 0;
+#endif
+        return -1;
+    }
+
+    sockaddr_in from{};
+    socklen_t from_len = sizeof(from);
+    const ssize_t received = ::recvfrom(fd_, reinterpret_cast<char*>(data),
+                                        static_cast<int>(capacity), 0,
+                                        reinterpret_cast<sockaddr*>(&from), &from_len);
+    if (received < 0) return -1;
+
+    peer_ = from;
+    peer_valid_ = true;
+    packets_received_++;
+    bytes_received_ += static_cast<uint64_t>(received);
+    return static_cast<int>(received);
 }
 
 std::string UdpEndpoint::peer_ip() const {

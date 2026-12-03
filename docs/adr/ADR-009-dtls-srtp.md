@@ -1,6 +1,7 @@
 # ADR-009: DTLS-SRTP for Fase 1C media security
 
-- **Status**: Accepted (prototype; compiled and tested in CI run `47075011768`)
+- **Status**: Accepted (module tested in CI run `47080687619`; media-path wiring
+  pending its first CI run)
 - **Date**: 2026-12-03
 
 ## Context
@@ -50,14 +51,37 @@ CI run `47075011768` (commit `0c283c8`) prints
 Level reached: **Compilada + Probada localmente/CI**, not validated between real
 devices.
 
+## Media-path wiring (`--secure`)
+
+`apps/common/secure_channel.{h,cpp}` (`on::SecureChannel`) wraps the suite's UDP
+media path with this module. `on_hevc_sender` and `on_hevc_receiver` take:
+
+- `--secure` — enable DTLS-SRTP for media, NACK, FEC and heartbeat datagrams;
+- `--peer-fingerprint <sha256>` — pin of the peer certificate (required with
+  `--secure`);
+- `--cert <pem>` / `--key <pem>` — the local identity. A fixed identity is what
+  makes a pin survivable across processes: the fingerprint must be known before
+  the session starts, so the throw-away per-session certificate cannot be used
+  outside a single handshake. Without `--cert/--key` a throw-away certificate is
+  generated (fine for the module test, not for pinning across runs);
+- `--print-fingerprint` — prints `sha256 <hex>` for the configured identity and
+  exits, so a peer can be pinned by a script or a human.
+
+The sender is the DTLS client and requires a unicast `--remote`: a broadcast
+destination cannot be handshaked or pinned. It handshakes after `set_remote()`
+and before the capture thread starts. The receiver is the DTLS server: it
+handshakes before its media loop, then authenticates every datagram before
+reassembly. `UdpEndpoint` gained raw datagram send/receive so the ON header
+rides inside the SRTP payload instead of being parsed before decryption.
+
 ## Consequences
 
-- This is a prototype: the media pipeline is not yet wired to `--secure`; only
-  the module and its loopback test exist.
-- Certificates are generated per session. With a pin the peer must present
-  exactly the pinned certificate; without a pin (`SSL_VERIFY_NONE`) the peer is
-  not authenticated, so pinning is required for any real deployment. The pin
-  replaces CA trust rather than supplementing it, which is appropriate for
-  self-signed session certificates.
+- The secure path is a prototype both in scope (no key rotation, no rekeying,
+  one suite) and in verification: it has loopback coverage only.
+- Certificates are generated per session unless `--cert/--key` is given. With a
+  pin the peer must present exactly the pinned certificate; without a pin
+  (`SSL_VERIFY_NONE`) the peer is not authenticated, so pinning is required for
+  any real deployment. The pin replaces CA trust rather than supplementing it,
+  which is appropriate for self-signed peer certificates.
 - libsrtp2 uses the legacy `AES_CM_128_HMAC_SHA1_80` suite; AES-256-GCM and
   ChaCha20-Poly1305 are follow-ups.
