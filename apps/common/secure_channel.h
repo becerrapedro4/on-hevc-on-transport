@@ -42,6 +42,12 @@ public:
         fingerprint_ = std::move(sha256_hex);
     }
 
+    // SRTP profiles to offer in the DTLS use_srtp extension, in preference
+    // order. Empty keeps the module default (SRTP_AES128_CM_SHA1_80).
+    void setProtectionProfiles(std::vector<std::string> names) {
+        profiles_ = std::move(names);
+    }
+
     // Fixed identity in PEM form (empty paths = throw-away certificate).
     void setIdentity(const std::string& cert_pem, const std::string& key_pem) {
         cert_pem_ = cert_pem;
@@ -74,6 +80,7 @@ public:
 private:
     bool enabled_ = false;
     std::string fingerprint_;
+    std::vector<std::string> profiles_;
     std::string cert_pem_;
     std::string key_pem_;
     uint32_t seq_ = 0;

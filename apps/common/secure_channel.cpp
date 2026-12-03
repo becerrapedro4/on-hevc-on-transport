@@ -36,6 +36,7 @@ bool SecureChannel::beginServer(UdpEndpoint& endpoint, std::string* error) {
 #ifdef ON_HAVE_SECURITY
     session_.setIdentity(cert_pem_, key_pem_);
     if (!fingerprint_.empty()) session_.setPeerFingerprint(fingerprint_);
+    if (!profiles_.empty()) session_.setProtectionProfiles(profiles_);
     return session_.startServer(endpoint.fd(), error);
 #else
     (void)endpoint;
@@ -57,6 +58,7 @@ bool SecureChannel::beginClient(UdpEndpoint& endpoint, const std::string& ip,
     }
     session_.setIdentity(cert_pem_, key_pem_);
     if (!fingerprint_.empty()) session_.setPeerFingerprint(fingerprint_);
+    if (!profiles_.empty()) session_.setProtectionProfiles(profiles_);
     return session_.startClient(endpoint.fd(), peer, error);
 #else
     (void)endpoint;

@@ -63,6 +63,17 @@ public:
     // certificate, so it survives across processes.
     void setIdentity(std::string cert_pem, std::string key_pem);
 
+    // SRTP protection profiles offered in the DTLS use_srtp extension, in
+    // preference order. Empty keeps the historical single profile
+    // (SRTP_AES128_CM_SHA1_80). Both peers must offer a common profile or the
+    // handshake fails; the chosen one is reported by selectedProfile().
+    void setProtectionProfiles(std::vector<std::string> names) {
+        profiles_ = std::move(names);
+    }
+
+    // Profile the handshake negotiated (empty until it succeeds).
+    const std::string& selectedProfile() const { return selected_profile_; }
+
     // Pin the peer certificate: SHA-256 of its DER encoding as hex (colons,
     // spaces and hyphens are ignored, case-insensitive). Must be set before
     // handshake(). When set, the handshake fails unless the peer presents
@@ -102,6 +113,8 @@ private:
     std::vector<uint8_t> key_out_;
     std::string identity_cert_pem_;     // fixed identity (empty = generated)
     std::string identity_key_pem_;
+    std::vector<std::string> profiles_;  // offered SRTP profiles (empty = default)
+    std::string selected_profile_;       // negotiated by the handshake
     std::string expected_fingerprint_;  // pinned (hex, normalized lazily)
     std::string local_fingerprint_;     // our own certificate
     std::string peer_fingerprint_;      // what the peer actually presented

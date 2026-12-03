@@ -104,7 +104,9 @@ int recvWithTimeout(socket_t fd, uint8_t* buffer, size_t size, int timeout_ms,
 enum class PinMode { kNone, kMatch, kMismatch };
 
 // Runs one client/server pair. Returns 0 when it behaved as expected.
-int runScenario(PinMode mode, bool media_checks) {
+// `profile`, when set, is the only SRTP profile either side offers, so the
+// handshake must negotiate exactly that one.
+int runScenario(PinMode mode, bool media_checks, const char* profile = nullptr) {
     socket_t server_fd = 0;
     socket_t client_fd = 0;
     uint16_t server_port = 0;
@@ -119,6 +121,12 @@ int runScenario(PinMode mode, bool media_checks) {
     on::DtlsSrtpSession server;
     on::DtlsSrtpSession client;
     std::string error;
+
+    if (profile != nullptr) {
+        const std::vector<std::string> profiles{profile};
+        server.setProtectionProfiles(profiles);
+        client.setProtectionProfiles(profiles);
+    }
 
     if (!server.startServer(static_cast<int>(server_fd), &error)) {
         std::fprintf(stderr, "FAIL: server start: %s\n", error.c_str());
@@ -173,6 +181,12 @@ int runScenario(PinMode mode, bool media_checks) {
         if (mode == PinMode::kMatch && server.peerFingerprint() != client_fp) {
             std::fprintf(stderr, "FAIL: server did not report the pinned client certificate\n");
             server_result = 12;
+            return;
+        }
+        if (profile != nullptr && server.selectedProfile() != profile) {
+            std::fprintf(stderr, "FAIL: server negotiated profile '%s' instead of '%s'\n",
+                         server.selectedProfile().c_str(), profile);
+            server_result = 18;
             return;
         }
         if (!media_checks) return;
@@ -270,6 +284,14 @@ int runScenario(PinMode mode, bool media_checks) {
         closeSocket(client_fd);
         return 16;
     }
+    if (profile != nullptr && client.selectedProfile() != profile) {
+        std::fprintf(stderr, "FAIL: client negotiated profile '%s' instead of '%s'\n",
+                     client.selectedProfile().c_str(), profile);
+        server_thread.join();
+        closeSocket(server_fd);
+        closeSocket(client_fd);
+        return 17;
+    }
 
     if (media_checks) {
         uint8_t ready_buffer[64];
@@ -320,6 +342,57 @@ int runScenario(PinMode mode, bool media_checks) {
     return server_result.load();
 }
 
+// Two peers that offer disjoint profile lists must not complete a handshake:
+// the use_srtp extension has no common profile, so there is no key to derive.
+int runProfileMismatch() {
+    socket_t server_fd = 0;
+    socket_t client_fd = 0;
+    uint16_t server_port = 0;
+    uint16_t client_port = 0;
+    if (!makeLoopbackSocket(&server_fd, &server_port) ||
+        !makeLoopbackSocket(&client_fd, &client_port)) {
+        std::fprintf(stderr, "FAIL: could not create loopback sockets\n");
+        return 1;
+    }
+
+    on::DtlsSrtpSession server;
+    on::DtlsSrtpSession client;
+    std::string server_error;
+    std::string client_error;
+    server.setProtectionProfiles({"SRTP_AES128_CM_SHA1_80"});
+    client.setProtectionProfiles({"SRTP_AEAD_AES_256_GCM"});
+
+    if (!server.startServer(static_cast<int>(server_fd), &server_error) ||
+        !client.startClient(static_cast<int>(client_fd), loopbackAddr(server_port),
+                            &client_error)) {
+        std::fprintf(stderr, "FAIL: profile-mismatch setup: %s %s\n",
+                     server_error.c_str(), client_error.c_str());
+        closeSocket(server_fd);
+        closeSocket(client_fd);
+        return 1;
+    }
+
+    std::atomic<int> server_result{0};
+    std::thread server_thread([&] {
+        if (server.handshake(2000, &server_error) || server.secure()) {
+            std::fprintf(stderr,
+                         "FAIL: server completed a handshake with no common SRTP profile\n");
+            server_result = 21;
+        }
+    });
+    const bool client_ok = client.handshake(2000, &client_error);
+
+    int rc = 0;
+    if (client_ok || client.secure()) {
+        std::fprintf(stderr, "FAIL: client completed a handshake with no common SRTP profile\n");
+        rc = 22;
+    }
+    server_thread.join();
+    closeSocket(server_fd);
+    closeSocket(client_fd);
+    return (rc != 0) ? rc : server_result.load();
+}
+
 }  // namespace
 
 int main() {
@@ -334,6 +407,18 @@ int main() {
     const int rejected = runScenario(PinMode::kMismatch, false);
     if (rejected != 0) return rejected;
     std::printf("PASS: mismatched peer certificate rejected before SRTP keys were exported\n");
+
+    const int gcm = runScenario(PinMode::kMatch, true, "SRTP_AEAD_AES_256_GCM");
+    if (gcm != 0) return gcm;
+    std::printf("PASS: SRTP_AEAD_AES_256_GCM negotiated over use_srtp, pinned peer, media protected\n");
+
+    const int cm = runScenario(PinMode::kNone, true, "SRTP_AES128_CM_SHA1_80");
+    if (cm != 0) return cm;
+    std::printf("PASS: SRTP_AES128_CM_SHA1_80 still negotiated explicitly\n");
+
+    const int disjoint = runProfileMismatch();
+    if (disjoint != 0) return disjoint;
+    std::printf("PASS: no common SRTP profile fails the handshake on both sides\n");
 
     return 0;
 }

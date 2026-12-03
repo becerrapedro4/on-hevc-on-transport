@@ -29,9 +29,31 @@ namespace {
 constexpr size_t kRtpHeaderSize = 12;
 constexpr size_t kSrtpTrailer = 64;
 constexpr char kExporterLabel[] = "EXTRACTOR-dtls_srtp";
-constexpr size_t kKeyLen = 16;
-constexpr size_t kSaltLen = 14;
-constexpr size_t kMaterialLen = kKeyLen * 2 + kSaltLen * 2;
+constexpr const char* kDefaultProfile = "SRTP_AES128_CM_SHA1_80";
+
+// SRTP protection profiles this module can run. The names are the ones the
+// DTLS use_srtp extension carries and OpenSSL reports back, so the negotiated
+// profile can be looked up verbatim. Key and salt lengths come from RFC 3711
+// (AES-CM) and RFC 7714 (AES-GCM); the exporter material is derived from them.
+struct ProfileEntry {
+    const char* name;
+    size_t key_len;
+    size_t salt_len;
+    srtp_err_status_t (*set_policy)(srtp_crypto_policy_t*);
+};
+
+const ProfileEntry kProfiles[] = {
+    {"SRTP_AES128_CM_SHA1_80", 16, 14, &srtp_crypto_policy_set_aes_cm_128_hmac_sha1_80},
+    {"SRTP_AEAD_AES_128_GCM", 16, 12, &srtp_crypto_policy_set_aes_gcm_128_16_icv},
+    {"SRTP_AEAD_AES_256_GCM", 32, 12, &srtp_crypto_policy_set_aes_gcm_256_16_icv},
+};
+
+const ProfileEntry* findProfile(const std::string& name) {
+    for (const ProfileEntry& entry : kProfiles) {
+        if (name == entry.name) return &entry;
+    }
+    return nullptr;
+}
 
 int lastSocketError() {
 #ifdef _WIN32
@@ -297,6 +319,29 @@ bool DtlsSrtpSession::createContext(std::string* error) {
     SSL_set_bio(ssl, rbio, wbio);
     // The verify callback reads the pin through the SSL app data.
     SSL_set_app_data(ssl, &expected_fingerprint_);
+
+    // Offer the SRTP profiles in the DTLS use_srtp extension. Without this
+    // extension a standards-compliant DTLS-SRTP peer has nothing to agree on.
+    std::string offer;
+    const bool use_default = profiles_.empty();
+    for (size_t i = 0; use_default ? (i == 0) : (i < profiles_.size()); ++i) {
+        const std::string& name = use_default ? std::string(kDefaultProfile) : profiles_[i];
+        if (findProfile(name) == nullptr) {
+            SSL_free(ssl);
+            SSL_CTX_free(ctx);
+            setError(error, "unknown SRTP protection profile: " + name);
+            return false;
+        }
+        if (!offer.empty()) offer.push_back(':');
+        offer += name;
+    }
+    if (SSL_set_tlsext_use_srtp(ssl, offer.c_str()) != 0) {
+        SSL_free(ssl);
+        SSL_CTX_free(ctx);
+        setError(error, "SSL_set_tlsext_use_srtp failed for " + offer);
+        return false;
+    }
+
     if (server_) SSL_set_accept_state(ssl);
 
     ctx_ = ctx;
@@ -405,18 +450,32 @@ bool DtlsSrtpSession::exportAndInitSrtp(std::string* error) {
         setError(error, "srtp_init failed");
         return false;
     }
-    uint8_t material[kMaterialLen] = {0};
-    if (SSL_export_keying_material(ssl, material, sizeof(material), kExporterLabel,
+    const SRTP_PROTECTION_PROFILE* negotiated = SSL_get_selected_srtp_profile(ssl);
+    if (negotiated == nullptr || negotiated->name == nullptr) {
+        setError(error, "no SRTP protection profile was negotiated");
+        return false;
+    }
+    selected_profile_ = negotiated->name;
+    const ProfileEntry* profile = findProfile(selected_profile_);
+    if (profile == nullptr) {
+        setError(error, "negotiated SRTP profile is not supported: " + selected_profile_);
+        return false;
+    }
+    const size_t kKeyLen = profile->key_len;
+    const size_t kSaltLen = profile->salt_len;
+
+    std::vector<uint8_t> material((kKeyLen + kSaltLen) * 2, 0);
+    if (SSL_export_keying_material(ssl, material.data(), material.size(), kExporterLabel,
                                    std::strlen(kExporterLabel), nullptr, 0, 0) != 1) {
         setError(error, "SSL_export_keying_material failed");
         return false;
     }
 
     // RFC 5764 layout: client_key | server_key | client_salt | server_salt
-    const uint8_t* client_key = material;
-    const uint8_t* server_key = material + kKeyLen;
-    const uint8_t* client_salt = material + kKeyLen * 2;
-    const uint8_t* server_salt = material + kKeyLen * 2 + kSaltLen;
+    const uint8_t* client_key = material.data();
+    const uint8_t* server_key = material.data() + kKeyLen;
+    const uint8_t* client_salt = material.data() + kKeyLen * 2;
+    const uint8_t* server_salt = material.data() + kKeyLen * 2 + kSaltLen;
 
     key_out_.assign(kKeyLen + kSaltLen, 0);
     key_in_.assign(kKeyLen + kSaltLen, 0);
@@ -430,8 +489,12 @@ bool DtlsSrtpSession::exportAndInitSrtp(std::string* error) {
     std::memcpy(key_in_.data() + kKeyLen, in_salt, kSaltLen);
 
     srtp_policy_t policy{};
-    srtp_crypto_policy_set_aes_cm_128_hmac_sha1_80(&policy.rtp);
-    srtp_crypto_policy_set_aes_cm_128_hmac_sha1_80(&policy.rtcp);
+    if (profile->set_policy(&policy.rtp) != srtp_err_status_ok ||
+        profile->set_policy(&policy.rtcp) != srtp_err_status_ok) {
+        setError(error, std::string("cannot apply SRTP profile ") + selected_profile_ +
+                            " (is libsrtp2 built with this cipher?)");
+        return false;
+    }
     policy.window_size = 1024;
     policy.allow_repeat_tx = 1;
     policy.next = nullptr;
