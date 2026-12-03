@@ -78,10 +78,18 @@ bool makeSelfSignedCert(EVP_PKEY** out_pkey, X509** out_cert, std::string* error
     X509_gmtime_adj(X509_getm_notBefore(cert), 0);
     X509_gmtime_adj(X509_getm_notAfter(cert), 24 * 60 * 60);
 
-    X509_NAME* name = X509_get_subject_name(cert);
+    X509_NAME* name = X509_NAME_new();
+    if (name == nullptr) {
+        X509_free(cert);
+        EVP_PKEY_free(pkey);
+        setError(error, "X509_NAME_new failed");
+        return false;
+    }
     unsigned char cn[] = "ON DTLS";
     X509_NAME_add_entry_by_txt(name, "CN", MBSTRING_ASC, cn, -1, -1, 0);
+    X509_set_subject_name(cert, name);
     X509_set_issuer_name(cert, name);
+    X509_NAME_free(name);
     X509_set_pubkey(cert, pkey);
 
     if (X509_sign(cert, pkey, EVP_sha256()) <= 0) {
