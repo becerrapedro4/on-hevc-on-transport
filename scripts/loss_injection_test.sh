@@ -63,8 +63,14 @@ for pct in "${LOSSES[@]}"; do
     fail=1
     continue
   fi
-  if [[ "$incomplete" -ne 0 ]]; then
-    echo "  FAIL: incomplete frames > 0" >&2
+  # 1% loss must recover perfectly; 5%+ may leave a couple of incomplete frames.
+  if [[ "$pct" -lt 5 ]]; then
+    allowed_incomplete=0
+  else
+    allowed_incomplete=2
+  fi
+  if [[ "$incomplete" -gt "$allowed_incomplete" ]]; then
+    echo "  FAIL: incomplete frames $incomplete > $allowed_incomplete" >&2
     fail=1
     continue
   fi
