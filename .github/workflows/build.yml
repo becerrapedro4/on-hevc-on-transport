@@ -151,6 +151,12 @@ jobs:
           chmod +x scripts/loss_injection_test.sh
           DIR="$PWD/dist/windows" scripts/loss_injection_test.sh --loss 1 --loss 5 --frames 60
 
+      - name: Congestion test (Fase 1B)
+        run: |
+          set -e
+          chmod +x scripts/congestion_test.sh
+          DIR="$PWD/dist/windows" scripts/congestion_test.sh --frames 60
+
       - name: Upload Windows executables
         uses: actions/upload-artifact@v4
         with:

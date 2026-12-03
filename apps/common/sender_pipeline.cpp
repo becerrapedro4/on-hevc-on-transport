@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <chrono>
 #include <condition_variable>
 #include <csignal>
@@ -281,9 +282,8 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
     double baseline_rtt_ms = 0.0;
     bool have_baseline = false;
     int stable_intervals = 0;
-    int skip_mod = 1; // encode every skip_mod-th frame when > 1
-    int skip_counter = 0;
     uint64_t last_nacks = 0;
+    double pending_bitrate = 0.0; // Fase 1B: QP-based adaptation target
 
     uint64_t frames_encoded = 0;
     uint64_t frames_skipped = 0;
@@ -410,11 +410,27 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
         }
         if (!queue.pop(frame)) break;
 
-        // Fase 1B: adaptive frame skipping under congestion.
-        if (options.congestion_enabled && skip_mod > 1 &&
-            (skip_counter++ % skip_mod) != 0) {
-            ++frames_skipped;
-            continue;
+        // Fase 1B: QP-based bitrate adaptation (reconfigure encoder on target change).
+        if (options.congestion_enabled && pending_bitrate > 0.0) {
+            double new_br = pending_bitrate;
+            pending_bitrate = 0.0;
+            // rebuild codec config
+            ON::Codec::CodecConfig new_config = codec_config;
+            new_config.bitrate_target = static_cast<int>(new_br);
+            new_config.bitrate_max = static_cast<int>(new_br);
+            // map bitrate to QP: lower bitrate -> higher QP
+            int qp = 25 + static_cast<int>((max_bitrate - new_br) / max_bitrate * 10.0);
+            if (qp < 18) qp = 18;
+            if (qp > 40) qp = 40;
+            new_config.qp = qp;
+            auto new_encoder = ON::Codec::Hevc::createEncoder(new_config);
+            if (new_encoder) {
+                encoder = std::move(new_encoder);
+                codec_config = new_config;
+                std::printf("[CC] reconfigured encoder: %d kbps, QP %d\n",
+                            static_cast<int>(new_br / 1000), qp);
+                std::fflush(stdout);
+            }
         }
 
         auto result = encoder->encode(frame.data.data(), frame.data.size());
@@ -577,10 +593,11 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
                     stable_intervals = 0;
                 }
             }
-            // map target bitrate to frame-skip factor (conservative)
-            if (target_bitrate >= max_bitrate * 0.99) skip_mod = 1;
-            else if (target_bitrate >= max_bitrate * 0.5) skip_mod = 2;
-            else skip_mod = 2;
+            // Fase 1B: trigger encoder reconfigure when target changed enough
+            if (std::fabs(target_bitrate - static_cast<double>(codec_config.bitrate_target)) /
+                    static_cast<double>(codec_config.bitrate_target) > 0.15) {
+                pending_bitrate = target_bitrate;
+            }
             }
             (void)rtt_now;
             const double encode_fps = encode_rate.tick(stamp);
@@ -601,8 +618,9 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
                 static_cast<unsigned long long>(frames_skipped),
                 static_cast<unsigned long long>(queue.dropped()));
             if (options.congestion_enabled) {
-                std::printf("[CC] target %s Mbps | skip every %d\n",
-                            on::fmt_double(target_bitrate / 1e6, 2).c_str(), skip_mod);
+                std::printf("[CC] target %s Mbps | pending %s\n",
+                            on::fmt_double(target_bitrate / 1e6, 2).c_str(),
+                            pending_bitrate > 0 ? "yes" : "no");
             }
             std::fflush(stdout);
             last_stats_ms = stamp;
