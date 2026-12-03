@@ -1,7 +1,8 @@
 # ADR-009: DTLS-SRTP for Fase 1C media security
 
-- **Status**: Accepted (module tested in CI run `47080687619`; media-path wiring
-  pending its first CI run)
+- **Status**: Accepted (module tested in CI run `47080687619`; media path wired
+  behind `--secure` and verified end-to-end in CI run `47145116470`, commit
+  `7dad0b2`)
 - **Date**: 2026-12-03
 
 ## Context
@@ -74,10 +75,23 @@ handshakes before its media loop, then authenticates every datagram before
 reassembly. `UdpEndpoint` gained raw datagram send/receive so the ON header
 rides inside the SRTP payload instead of being parsed before decryption.
 
+`scripts/secure_media_test.sh` (CI step "Secure media path test (Fase 1C,
+pinned fingerprints)") creates two openssl EC identities in a temp dir, reads
+both pins via `--print-fingerprint`, then runs the pair twice over loopback UDP:
+with crossed pins (both handshakes must fail) and with correct pins (the receiver
+must decode at least 15 of 60 frames with at most 1 incomplete). CI run
+`47145116470` (commit `7dad0b2`) prints
+`sender fingerprint... 7f0cbcea...`, `receiver fingerprint. 7d5c35a7...`,
+`mismatched pin: rejected (sender rc=1 receiver rc=1)`,
+`secure media: sender_rc=0 decoded=58 incomplete=0` and `PASS`.
+Level reached: **Compilada + Probada localmente/CI**, loopback only, not
+validated between real devices.
+
 ## Consequences
 
 - The secure path is a prototype both in scope (no key rotation, no rekeying,
-  one suite) and in verification: it has loopback coverage only.
+  one suite) and in verification: it has loopback coverage only (module test plus
+the pinned sender/receiver loopback run above).
 - Certificates are generated per session unless `--cert/--key` is given. With a
   pin the peer must present exactly the pinned certificate; without a pin
   (`SSL_VERIFY_NONE`) the peer is not authenticated, so pinning is required for

@@ -1,6 +1,6 @@
 # PENDIENTE — estado del repo `on-hevc-on-transport`
 
-Última verificación: commit `0c283c8` en `main` (run CI `47075011768`: jobs Windows y Android verdes). Evidencia del run: loss 1% → decoded=58 incomplete=0; loss 5% → decoded=58 incomplete=0; congestión → sender_rc=0 decoded=56 incomplete=0; `PASS: DTLS-SRTP handshake, protect/unprotect, replay and tamper rejection`.
+Última verificación: commit `7dad0b2` en `main` (run CI `47145116470`: jobs Windows y Android verdes). Evidencia del camino seguro: `sender fingerprint... 7f0cbcea…`, `receiver fingerprint. 7d5c35a7…`, `mismatched pin: rejected (sender rc=1 receiver rc=1)`, `secure media: sender_rc=0 decoded=58 incomplete=0`, `PASS`. Evidencia del run: loss 1% → decoded=58 incomplete=0; loss 5% → decoded=58 incomplete=0; congestión → sender_rc=0 decoded=56 incomplete=0; `PASS: DTLS-SRTP handshake, protect/unprotect, replay and tamper rejection`.
 
 ## Subido y verificado (SHA-1 de blob remoto == `git hash-object` local)
 
@@ -15,7 +15,7 @@
 - Fase 1A: buffer acotado 32 frames + NACK por hueco + FEC XOR en sender/receiver, inyección `--loss`. Validado localmente: 1% loss → 0 incompletos; 5% loss → 0 incompletos tras tuning per-frame NACK. Test automatizado `scripts/loss_injection_test.sh` + paso CI. Doc `docs/FEC_WIRE_FORMAT.md`.
 - Fase 1B: control de congestión AIMD + reconfiguración de bitrate (renombrada de «QP», ver `docs/adr/ADR-008-bitrate-reconfiguration.md`); tests `scripts/congestion_test.sh` y umbrales endurecidos.
 - Fase 1C (módulo compilado y probado en CI, run `47080687619`): módulo `security/` con DTLS 1.2 (OpenSSL) + SRTP (libsrtp2), pinning SHA-256 del certificado del par (rechaza mismatch antes de exportar claves SRTP), test loopback `on_secure_test` con casos sin pin / pin correcto / pin incorrecto, ADR-009.
-- Fase 1C cableada al pipeline de media (pendiente de primer run de CI): `on::SecureChannel` en `apps/common` envuelve el socket UDP del sender/receiver; `--secure` + `--peer-fingerprint` (obligatorio), `--cert`/`--key` para identidad fija y `--print-fingerprint` para derivar el pin. Todos los datagramas (media, NACK, FEC, heartbeat) van sellados; el sender es cliente DTLS y exige `--remote` unicast, el receiver es servidor y hace el handshake antes del bucle de media. Test `scripts/secure_media_test.sh` + paso CI: pin correcto decodifica ≥15 frames y pin incorrecto aborta el handshake en ambos lados.
+- Fase 1C cableada al pipeline de media (compilada y probada en CI, run `47145116470`): `on::SecureChannel` en `apps/common` envuelve el socket UDP del sender/receiver; `--secure` + `--peer-fingerprint` (obligatorio), `--cert`/`--key` para identidad fija y `--print-fingerprint` para derivar el pin. Todos los datagramas (media, NACK, FEC, heartbeat) van sellados; el sender es cliente DTLS y exige `--remote` unicast, el receiver es servidor y hace el handshake antes del bucle de media. Test `scripts/secure_media_test.sh` + paso CI: pin correcto decodifica ≥15 frames (58/60, 0 incompletos en el run `47145116470`) y pin incorrecto aborta el handshake en ambos lados (rc=1 y rc=1). Nivel alcanzado: **Compilada + Probada localmente/CI** por loopback; no validada entre dispositivos reales.
 
 ## No subido a propósito
 
