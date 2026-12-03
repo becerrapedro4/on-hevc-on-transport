@@ -47,9 +47,13 @@ trap cleanup EXIT
 # throw-away certificate per session.
 make_identity() {
   local name="$1"
-  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes \
+  # MSYS2 rewrites arguments that start with '/' into Windows paths, which
+  # turns -subj "/CN=..." into an invalid subject. Disable that conversion
+  # for this command only.
+  MSYS2_ARG_CONV_EXCL='*' openssl req -x509 -newkey ec \
+    -pkeyopt ec_paramgen_curve:prime256v1 -nodes \
     -keyout "$WORK/$name.key" -out "$WORK/$name.crt" -days 1 \
-    -subj "/CN=ON-$name" >/dev/null 2>&1 || return 1
+    -subj "/CN=ON-$name" || return 1
 }
 
 if ! make_identity sender || ! make_identity receiver; then
