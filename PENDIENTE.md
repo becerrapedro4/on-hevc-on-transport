@@ -13,6 +13,8 @@
 - Core, codec, integrations, sdk, servers, tests, tools, audio, CMakeLists
 - Multi-fuente en `receiver.cpp`, cableado completo de `apps/suite/main.cpp`, ON Webcam en `virtual_camera_sink.cpp`, `third_party/softcam` + `audio/include`, Android broadcast, workflow CI con MSBuild vía `vswhere` (pwsh)
 - Fase 1A: buffer acotado 32 frames + NACK por hueco + FEC XOR en sender/receiver, inyección `--loss`. Validado localmente: 1% loss → 0 incompletos; 5% loss → 0 incompletos tras tuning per-frame NACK. Test automatizado `scripts/loss_injection_test.sh` + paso CI. Doc `docs/FEC_WIRE_FORMAT.md`.
+- Fase 1B: control de congestión AIMD + reconfiguración de bitrate (renombrada de «QP», ver `docs/adr/ADR-008-bitrate-reconfiguration.md`); tests `scripts/congestion_test.sh` y umbrales endurecidos.
+- Fase 1C (prototipo): módulo `security/` con DTLS 1.2 (OpenSSL) + SRTP (libsrtp2), test loopback `on_secure_test` en CI, ADR-009. No cableado todavía a `--secure`.
 
 ## No subido a propósito
 

@@ -63,22 +63,22 @@ for pct in "${LOSSES[@]}"; do
     fail=1
     continue
   fi
-  # 1% loss must recover perfectly; 5%+ may leave a couple of incomplete frames.
+  # 1% loss must recover perfectly; 5%+ may leave one incomplete frame.
   if [[ "$pct" -lt 5 ]]; then
     allowed_incomplete=0
   else
-    allowed_incomplete=2
+    allowed_incomplete=1
   fi
   if [[ "$incomplete" -gt "$allowed_incomplete" ]]; then
     echo "  FAIL: incomplete frames $incomplete > $allowed_incomplete" >&2
     fail=1
     continue
   fi
-  # threshold: 1% loss must keep >=95% frames; 5%+ keeps >=40%
+  # threshold: 1% loss must keep >=95% frames; 5%+ keeps >=50%
   if [[ "$pct" -lt 5 ]]; then
     min_decoded=$(( FRAMES * 95 / 100 ))
   else
-    min_decoded=$(( FRAMES * 40 / 100 ))
+    min_decoded=$(( FRAMES * 50 / 100 ))
   fi
   if [[ "$decoded" -lt "$min_decoded" ]]; then
     echo "  FAIL: decoded $decoded < $min_decoded" >&2

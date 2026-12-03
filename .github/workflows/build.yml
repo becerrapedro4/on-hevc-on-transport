@@ -40,9 +40,11 @@ jobs:
             mingw-w64-ucrt-x86_64-sdl2
             mingw-w64-ucrt-x86_64-sdl2-ttf
             mingw-w64-ucrt-x86_64-sdl3
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-libsrtp
 
       - name: Configure
-        run: cmake -S . -B build-ci -G Ninja -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S . -B build-ci -G Ninja -DCMAKE_BUILD_TYPE=Release -DON_SECURITY=ON
 
       - name: Build
         run: cmake --build build-ci --parallel
@@ -156,6 +158,11 @@ jobs:
           set -e
           chmod +x scripts/congestion_test.sh
           DIR="$PWD/dist/windows" scripts/congestion_test.sh --frames 60
+
+      - name: DTLS-SRTP test (Fase 1C)
+        run: |
+          set -e
+          ./build-ci/security/on_secure_test.exe
 
       - name: Upload Windows executables
         uses: actions/upload-artifact@v4

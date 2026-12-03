@@ -1,4 +1,4 @@
-# ADR-008: QP / bitrate adaptation approach in Fase 1B
+# ADR-008: Bitrate-based encoder reconfiguration in Fase 1B
 
 - **Status**: Accepted
 - **Date**: 2026-12-03
@@ -9,15 +9,18 @@ Fase 1B needs congestion control with adaptive bitrate. The HEVC encoder is crea
 once via FFmpeg's libx265 wrapper (`ON::Codec::Hevc::createEncoder`). We considered
 two adaptation mechanisms:
 
-1. **Encoder recreation**: build a new `CodecConfig` (bitrate_target + qp) and call
-   `createEncoder` again, replacing the `unique_ptr<ICodec>`. Effective but resets
-   encoder state (reference frames lost) and forces a keyframe.
+1. **Encoder recreation**: build a new `CodecConfig` with a new `bitrate_target` and
+   call `createEncoder` again, replacing the `unique_ptr<ICodec>`.
 2. **Runtime QP adjustment**: change QP per frame without reopening the encoder.
+
+The earlier implementation was documented as "QP-based", but the `CodecConfig::qp`
+field is not applied by the libx265 encoder path, so the effective change was always
+the bitrate. The naming was corrected to **bitrate-based reconfiguration**.
 
 ## Decision
 
-Use **encoder recreation, gated by a 15% target-change threshold**, as the adaptation
-mechanism. Runtime QP adjustment was rejected for now.
+Use **encoder recreation, gated by a 15% target-change threshold**, driven by the
+AIMD target bitrate. Runtime QP adjustment is not used.
 
 ## Rationale
 

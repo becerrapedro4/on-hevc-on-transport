@@ -33,6 +33,7 @@ option(ON_INTEGRATIONS "Build professional integrations" OFF)
 option(ON_SERVERS "Build discovery/relay servers" OFF)
 option(ON_TOOLS "Build developer tools" OFF)
 option(ON_TESTS "Build the test suite" OFF)
+option(ON_SECURITY "Build the DTLS-SRTP security module (OpenSSL + libsrtp2)" OFF)
 
 find_package(PkgConfig REQUIRED)
 
@@ -61,7 +62,7 @@ if(ON_APPS)
 endif()
 
 # Optional modules: only configured when their sources are present.
-foreach(module audio sdk integrations servers tools tests)
+foreach(module audio sdk integrations servers tools tests security)
     string(TOUPPER "${module}" upper)
     if(ON_${upper} AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${module}/CMakeLists.txt")
         add_subdirectory(${module})

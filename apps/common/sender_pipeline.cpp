@@ -283,7 +283,7 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
     bool have_baseline = false;
     int stable_intervals = 0;
     uint64_t last_nacks = 0;
-    double pending_bitrate = 0.0; // Fase 1B: QP-based adaptation target
+    double pending_bitrate = 0.0; // Fase 1B: bitrate-based reconfiguration target
 
     uint64_t frames_encoded = 0;
     uint64_t frames_skipped = 0;
@@ -410,25 +410,19 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
         }
         if (!queue.pop(frame)) break;
 
-        // Fase 1B: QP-based bitrate adaptation (reconfigure encoder on target change).
+        // Fase 1B: bitrate-based reconfiguration on target change.
         if (options.congestion_enabled && pending_bitrate > 0.0) {
             double new_br = pending_bitrate;
             pending_bitrate = 0.0;
-            // rebuild codec config
             ON::Codec::CodecConfig new_config = codec_config;
             new_config.bitrate_target = static_cast<int>(new_br);
             new_config.bitrate_max = static_cast<int>(new_br);
-            // map bitrate to QP: lower bitrate -> higher QP
-            int qp = 25 + static_cast<int>((max_bitrate - new_br) / max_bitrate * 10.0);
-            if (qp < 18) qp = 18;
-            if (qp > 40) qp = 40;
-            new_config.qp = qp;
             auto new_encoder = ON::Codec::Hevc::createEncoder(new_config);
             if (new_encoder) {
                 encoder = std::move(new_encoder);
                 codec_config = new_config;
-                std::printf("[CC] reconfigured encoder: %d kbps, QP %d\n",
-                            static_cast<int>(new_br / 1000), qp);
+                std::printf("[CC] reconfigured encoder: %d kbps\n",
+                            static_cast<int>(new_br / 1000));
                 std::fflush(stdout);
             }
         }

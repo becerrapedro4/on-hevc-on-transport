@@ -56,9 +56,9 @@ if [[ -z "$decoded" ]]; then
   echo "  FAIL: could not parse receiver summary" >&2
   exit 1
 fi
-# stream must survive: at least 10 frames decoded
-if [[ "$decoded" -lt 10 ]]; then
-  echo "  FAIL: decoded $decoded < $(( FRAMES / 2 ))" >&2
+# stream must survive: at least 15 frames decoded (tightened from 10)
+if [[ "$decoded" -lt 15 ]]; then
+  echo "  FAIL: decoded $decoded < 15" >&2
   exit 1
 fi
 echo "  PASS"
