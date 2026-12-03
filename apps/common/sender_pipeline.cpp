@@ -411,7 +411,8 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
         if (!queue.pop(frame)) break;
 
         // Fase 1B: adaptive frame skipping under congestion.
-        if (skip_mod > 1 && (skip_counter++ % skip_mod) != 0) {
+        if (options.congestion_enabled && skip_mod > 1 &&
+            (skip_counter++ % skip_mod) != 0) {
             ++frames_skipped;
             continue;
         }
@@ -553,6 +554,7 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
                 std::lock_guard<std::mutex> lock(control_mutex);
                 rtt_now = rtt.value();
             }
+            if (options.congestion_enabled) {
             if (!have_baseline || rtt_now < baseline_rtt_ms) {
                 baseline_rtt_ms = (rtt_now > 0) ? rtt_now : baseline_rtt_ms;
                 have_baseline = (rtt_now > 0);
@@ -579,6 +581,7 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
             if (target_bitrate >= max_bitrate * 0.99) skip_mod = 1;
             else if (target_bitrate >= max_bitrate * 0.5) skip_mod = 2;
             else skip_mod = 2;
+            }
             (void)rtt_now;
             const double encode_fps = encode_rate.tick(stamp);
             const double bitrate = static_cast<double>(bytes_sent - last_bytes) * 8.0 *

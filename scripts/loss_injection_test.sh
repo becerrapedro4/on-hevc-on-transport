@@ -47,7 +47,7 @@ for pct in "${LOSSES[@]}"; do
   RP=$!
   sleep 2
   "$SEND" --remote 127.0.0.1 --port "$p" --width 320 --height 240 \
-    --fps 15 --bitrate 500000 --frames "$FRAMES" --loss "$pct" \
+    --fps 15 --bitrate 500000 --frames "$FRAMES" --loss "$pct" --no-cc \
     > "/tmp/send_${pct}.log" 2>&1 &
   SP=$!
   wait "$SP"

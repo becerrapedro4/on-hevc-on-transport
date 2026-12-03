@@ -31,6 +31,7 @@ struct Options {
     std::string preset = "ultrafast";
     int loss_pct = 0;
     bool fec_enabled = true;
+    bool congestion_enabled = true;
     std::string camera;   // empty = test pattern
 };
 
@@ -57,6 +58,7 @@ void print_usage(const char* argv0) {
         "  --stats-ms <n>       statistics interval (default 1000)\n"
         "  --loss <pct>         inject packet loss (0-100) for testing\n"
         "  --no-fec             disable XOR FEC\n"
+        "  --no-cc              disable congestion control / adaptive bitrate\n"
         "  --help               show this help\n",
         argv0);
 }
@@ -104,6 +106,8 @@ bool parse_args(int argc, char** argv, Options& opt) {
             const char* v = next("--loss"); if (!v) return false; opt.loss_pct = std::atoi(v);
         } else if (arg == "--no-fec") {
             opt.fec_enabled = false;
+        } else if (arg == "--no-cc") {
+            opt.congestion_enabled = false;
         } else if (arg == "--camera") {
             const char* v = next("--camera"); if (!v) return false; opt.camera = v;
         } else {
@@ -147,6 +151,7 @@ int main(int argc, char** argv) {
     sender.preset = opt.preset;
     sender.loss_pct = opt.loss_pct;
     sender.fec_enabled = opt.fec_enabled;
+    sender.congestion_enabled = opt.congestion_enabled;
 
     if (!opt.camera.empty()) {
         on::CaptureFrameSource source("camera:" + opt.camera, opt.width, opt.height, opt.fps);
