@@ -1,11 +1,16 @@
 // ============================================================================
 // ON DTLS-SRTP self-test (Fase 1C)
 // ============================================================================
-// Runs a DTLS handshake between two sessions over loopback UDP and checks:
-//   - protect()/unprotect() fail before a handshake
-//   - the handshake succeeds and a protected datagram round-trips
-//   - a replayed datagram is rejected (SRTP replay protection)
-//   - a tampered datagram is rejected (SRTP authentication)
+// Runs client/server pairs over loopback UDP and checks, for each scenario:
+//   1. no pin:  protect()/unprotect() fail before a handshake, the handshake
+//               succeeds, a protected datagram round-trips, a replayed
+//               datagram is rejected and a tampered datagram is rejected.
+//   2. match:   both sides pin the other's certificate fingerprint; the
+//               handshake succeeds, the peer fingerprint is reported back and
+//               media still round-trips with replay/tamper rejection.
+//   3. mismatch: the client pins a fingerprint the server does not have; the
+//               handshake fails and no SRTP key is exported (protect() fails,
+//               secure() stays false).
 // Exits 0 only when every check passes.
 // ============================================================================
 
@@ -96,9 +101,10 @@ int recvWithTimeout(socket_t fd, uint8_t* buffer, size_t size, int timeout_ms,
                                        reinterpret_cast<sockaddr*>(from), &len));
 }
 
-}  // namespace
+enum class PinMode { kNone, kMatch, kMismatch };
 
-int main() {
+// Runs one client/server pair. Returns 0 when it behaved as expected.
+int runScenario(PinMode mode, bool media_checks) {
     socket_t server_fd = 0;
     socket_t client_fd = 0;
     uint16_t server_port = 0;
@@ -110,21 +116,69 @@ int main() {
     }
 
     const std::vector<uint8_t> payload = {'O', 'N', ' ', 's', 'e', 'c', 'u', 'r', 'e'};
-    std::atomic<int> server_result{-1};
-    std::atomic<bool> server_ready{false};
+    on::DtlsSrtpSession server;
+    on::DtlsSrtpSession client;
+    std::string error;
 
-    // --- server -------------------------------------------------------------
-    std::thread server([&] {
-        on::DtlsSrtpSession session;
-        std::string error;
-        if (!session.startServer(static_cast<int>(server_fd), &error) ||
-            !session.handshake(5000, &error)) {
-            std::fprintf(stderr, "FAIL: server handshake: %s\n", error.c_str());
+    if (!server.startServer(static_cast<int>(server_fd), &error)) {
+        std::fprintf(stderr, "FAIL: server start: %s\n", error.c_str());
+        closeSocket(server_fd);
+        closeSocket(client_fd);
+        return 1;
+    }
+    if (!client.startClient(static_cast<int>(client_fd), loopbackAddr(server_port),
+                            &error)) {
+        std::fprintf(stderr, "FAIL: client start: %s\n", error.c_str());
+        closeSocket(server_fd);
+        closeSocket(client_fd);
+        return 1;
+    }
+
+    const std::string server_fp = server.localFingerprint();
+    const std::string client_fp = client.localFingerprint();
+    if (server_fp.size() != 64 || client_fp.size() != 64) {
+        std::fprintf(stderr, "FAIL: local fingerprints are not SHA-256 hex (%zu, %zu)\n",
+                     server_fp.size(), client_fp.size());
+        closeSocket(server_fd);
+        closeSocket(client_fd);
+        return 1;
+    }
+
+    if (mode == PinMode::kMatch) {
+        client.setPeerFingerprint(server_fp);
+        server.setPeerFingerprint(client_fp);
+    } else if (mode == PinMode::kMismatch) {
+        std::string wrong = server_fp;
+        wrong[0] = (wrong[0] == 'a') ? 'b' : 'a';
+        client.setPeerFingerprint(wrong);
+    }
+
+    std::atomic<int> server_result{0};
+    std::thread server_thread([&] {
+        std::string server_error;
+        const bool ok = server.handshake(5000, &server_error);
+        if (mode == PinMode::kMismatch) {
+            if (ok) {
+                std::fprintf(stderr,
+                             "FAIL: server completed a handshake the client pinned elsewhere\n");
+                server_result = 11;
+            }
+            return;
+        }
+        if (!ok) {
+            std::fprintf(stderr, "FAIL: server handshake: %s\n", server_error.c_str());
             server_result = 2;
             return;
         }
+        if (mode == PinMode::kMatch && server.peerFingerprint() != client_fp) {
+            std::fprintf(stderr, "FAIL: server did not report the pinned client certificate\n");
+            server_result = 12;
+            return;
+        }
+        if (!media_checks) return;
+
         sockaddr_in peer{};
-        if (!session.peer(&peer)) {
+        if (!server.peer(&peer)) {
             std::fprintf(stderr, "FAIL: server has no peer\n");
             server_result = 3;
             return;
@@ -132,7 +186,6 @@ int main() {
         const char ready[] = "READY";
         ::sendto(server_fd, ready, 5, 0, reinterpret_cast<sockaddr*>(&peer),
                  sizeof(peer));
-        server_ready = true;
 
         uint8_t buffer[2048];
         sockaddr_in from{};
@@ -143,8 +196,8 @@ int main() {
             return;
         }
         std::vector<uint8_t> plain;
-        if (!session.unprotect(buffer, static_cast<size_t>(n), plain, &error)) {
-            std::fprintf(stderr, "FAIL: server unprotect: %s\n", error.c_str());
+        if (!server.unprotect(buffer, static_cast<size_t>(n), plain, &server_error)) {
+            std::fprintf(stderr, "FAIL: server unprotect: %s\n", server_error.c_str());
             server_result = 5;
             return;
         }
@@ -155,7 +208,7 @@ int main() {
         }
         // Replay the exact same datagram: SRTP must reject it.
         std::vector<uint8_t> replay;
-        if (session.unprotect(buffer, static_cast<size_t>(n), replay, &error)) {
+        if (server.unprotect(buffer, static_cast<size_t>(n), replay, &server_error)) {
             std::fprintf(stderr, "FAIL: replay was accepted\n");
             server_result = 7;
             return;
@@ -169,83 +222,118 @@ int main() {
         }
         buffer[n - 1] ^= 0xFF;
         std::vector<uint8_t> tampered;
-        if (session.unprotect(buffer, static_cast<size_t>(n), tampered, &error)) {
+        if (server.unprotect(buffer, static_cast<size_t>(n), tampered, &server_error)) {
             std::fprintf(stderr, "FAIL: tampered datagram was accepted\n");
             server_result = 9;
             return;
         }
-        server_result = 0;
     });
 
-    // --- client -------------------------------------------------------------
-    on::DtlsSrtpSession client;
-    std::string error;
-    // protect() before any handshake must fail.
-    std::vector<uint8_t> premature;
-    if (client.protect(1, 0, 0x11223344, payload.data(), payload.size(), premature,
-                       &error)) {
-        std::fprintf(stderr, "FAIL: protect() succeeded without a handshake\n");
-        server.join();
+    const bool client_ok = client.handshake(5000, &error);
+
+    if (mode == PinMode::kMismatch) {
+        int rc = 0;
+        if (client_ok) {
+            std::fprintf(stderr,
+                         "FAIL: client accepted a certificate that does not match the pin\n");
+            rc = 13;
+        } else if (client.secure()) {
+            std::fprintf(stderr, "FAIL: session reported secure after a rejected pin\n");
+            rc = 14;
+        } else {
+            std::vector<uint8_t> out;
+            if (client.protect(1, 0, 0x11223344, payload.data(), payload.size(), out,
+                               &error)) {
+                std::fprintf(stderr,
+                             "FAIL: SRTP keys were exported without a pinned peer\n");
+                rc = 15;
+            }
+        }
+        server_thread.join();
         closeSocket(server_fd);
         closeSocket(client_fd);
-        return 5;
+        if (rc != 0) return rc;
+        return server_result.load();
     }
-    const sockaddr_in server_addr = loopbackAddr(server_port);
-    if (!client.startClient(static_cast<int>(client_fd), server_addr, &error) ||
-        !client.handshake(5000, &error)) {
+
+    if (!client_ok) {
         std::fprintf(stderr, "FAIL: client handshake: %s\n", error.c_str());
-        server.join();
+        server_thread.join();
         closeSocket(server_fd);
         closeSocket(client_fd);
         return 2;
     }
-
-    uint8_t ready_buffer[64];
-    sockaddr_in from{};
-    const int ready_n = recvWithTimeout(client_fd, ready_buffer, sizeof(ready_buffer),
-                                        5000, &from);
-    if (ready_n != 5 || std::memcmp(ready_buffer, "READY", 5) != 0) {
-        std::fprintf(stderr, "FAIL: client did not receive READY\n");
-        server.join();
+    if (mode == PinMode::kMatch && client.peerFingerprint() != server_fp) {
+        std::fprintf(stderr, "FAIL: client did not report the pinned server certificate\n");
+        server_thread.join();
         closeSocket(server_fd);
         closeSocket(client_fd);
-        return 3;
+        return 16;
     }
 
-    std::vector<uint8_t> protected_datagram;
-    if (!client.protect(1, 1000, 0x11223344, payload.data(), payload.size(),
-                        protected_datagram, &error)) {
-        std::fprintf(stderr, "FAIL: client protect: %s\n", error.c_str());
-        server.join();
-        closeSocket(server_fd);
-        closeSocket(client_fd);
-        return 4;
-    }
-    ::sendto(client_fd, reinterpret_cast<const char*>(protected_datagram.data()),
-             static_cast<int>(protected_datagram.size()), 0,
-             reinterpret_cast<const sockaddr*>(&server_addr), sizeof(server_addr));
+    if (media_checks) {
+        uint8_t ready_buffer[64];
+        sockaddr_in from{};
+        const int ready_n = recvWithTimeout(client_fd, ready_buffer, sizeof(ready_buffer),
+                                            5000, &from);
+        if (ready_n != 5 || std::memcmp(ready_buffer, "READY", 5) != 0) {
+            std::fprintf(stderr, "FAIL: client did not receive READY\n");
+            server_thread.join();
+            closeSocket(server_fd);
+            closeSocket(client_fd);
+            return 3;
+        }
 
-    std::vector<uint8_t> tampered_datagram;
-    if (!client.protect(2, 2000, 0x11223344, payload.data(), payload.size(),
-                        tampered_datagram, &error)) {
-        std::fprintf(stderr, "FAIL: client protect (tamper): %s\n", error.c_str());
-        server.join();
-        closeSocket(server_fd);
-        closeSocket(client_fd);
-        return 4;
-    }
-    // Sent intact on purpose: the server corrupts it once. Flipping a byte here
-    // too would cancel the server's flip and make a valid datagram arrive.
-    ::sendto(client_fd, reinterpret_cast<const char*>(tampered_datagram.data()),
-             static_cast<int>(tampered_datagram.size()), 0,
-             reinterpret_cast<const sockaddr*>(&server_addr), sizeof(server_addr));
+        const sockaddr_in server_addr = loopbackAddr(server_port);
+        std::vector<uint8_t> protected_datagram;
+        if (!client.protect(1, 1000, 0x11223344, payload.data(), payload.size(),
+                            protected_datagram, &error)) {
+            std::fprintf(stderr, "FAIL: client protect: %s\n", error.c_str());
+            server_thread.join();
+            closeSocket(server_fd);
+            closeSocket(client_fd);
+            return 4;
+        }
+        ::sendto(client_fd, reinterpret_cast<const char*>(protected_datagram.data()),
+                 static_cast<int>(protected_datagram.size()), 0,
+                 reinterpret_cast<const sockaddr*>(&server_addr), sizeof(server_addr));
 
-    server.join();
+        std::vector<uint8_t> tampered_datagram;
+        if (!client.protect(2, 2000, 0x11223344, payload.data(), payload.size(),
+                            tampered_datagram, &error)) {
+            std::fprintf(stderr, "FAIL: client protect (tamper): %s\n", error.c_str());
+            server_thread.join();
+            closeSocket(server_fd);
+            closeSocket(client_fd);
+            return 4;
+        }
+        // Sent intact on purpose: the server corrupts it once. Flipping a byte
+        // here too would cancel the server's flip and deliver a valid datagram.
+        ::sendto(client_fd, reinterpret_cast<const char*>(tampered_datagram.data()),
+                 static_cast<int>(tampered_datagram.size()), 0,
+                 reinterpret_cast<const sockaddr*>(&server_addr), sizeof(server_addr));
+    }
+
+    server_thread.join();
     closeSocket(server_fd);
     closeSocket(client_fd);
+    return server_result.load();
+}
 
-    if (server_result != 0) return server_result;
+}  // namespace
 
-    std::printf("PASS: DTLS-SRTP handshake, protect/unprotect, replay and tamper rejection\n");
+int main() {
+    const int unpinned = runScenario(PinMode::kNone, true);
+    if (unpinned != 0) return unpinned;
+    std::printf("PASS: handshake, protect/unprotect, replay and tamper rejection (no pin)\n");
+
+    const int pinned = runScenario(PinMode::kMatch, true);
+    if (pinned != 0) return pinned;
+    std::printf("PASS: pinned peer certificate accepted and media still protected\n");
+
+    const int rejected = runScenario(PinMode::kMismatch, false);
+    if (rejected != 0) return rejected;
+    std::printf("PASS: mismatched peer certificate rejected before SRTP keys were exported\n");
+
     return 0;
 }

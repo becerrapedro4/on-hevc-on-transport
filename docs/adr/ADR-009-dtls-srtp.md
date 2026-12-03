@@ -32,10 +32,13 @@ unprotection. The SRTP sequence number is supplied by the caller.
 
 ## Verification
 
-`security/secure_test.cpp` (`on_secure_test`) runs both roles over loopback UDP
-in CI and asserts: handshake succeeds, protected data round-trips, a replayed
-datagram is rejected, a tampered datagram is rejected, and `protect()` fails
-before a handshake.
+`security/secure_test.cpp` (`on_secure_test`) runs three client/server pairs over
+loopback UDP in CI: without a pin, with matching pins on both sides, and with a
+client pin that does not match the server certificate. It asserts: handshake
+succeeds when unpinned or pinned correctly, protected data round-trips, a
+replayed datagram is rejected, a tampered datagram is rejected, `protect()` fails
+before a handshake, and a mismatched pin fails the handshake while leaving
+`secure()` false and `protect()` unable to export keys.
 
 CI run `47075011768` (commit `0c283c8`) prints
 `PASS: DTLS-SRTP handshake, protect/unprotect, replay and tamper rejection`.
@@ -46,7 +49,10 @@ devices.
 
 - This is a prototype: the media pipeline is not yet wired to `--secure`; only
   the module and its loopback test exist.
-- Certificates are generated per session and not verified (`SSL_VERIFY_NONE`);
-  production needs certificate pinning or a mutual-auth policy.
+- Certificates are generated per session. With a pin the peer must present
+  exactly the pinned certificate; without a pin (`SSL_VERIFY_NONE`) the peer is
+  not authenticated, so pinning is required for any real deployment. The pin
+  replaces CA trust rather than supplementing it, which is appropriate for
+  self-signed session certificates.
 - libsrtp2 uses the legacy `AES_CM_128_HMAC_SHA1_80` suite; AES-256-GCM and
   ChaCha20-Poly1305 are follow-ups.

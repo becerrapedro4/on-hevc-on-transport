@@ -6,13 +6,16 @@
 #include <openssl/rand.h>
 #include <openssl/ssl.h>
 #include <openssl/x509.h>
+#include <openssl/x509_vfy.h>
 
 #include <srtp2/srtp.h>
 
+#include <cctype>
 #include <cerrno>
 #include <cstring>
 #include <ctime>
 #include <mutex>
+#include <utility>
 
 #ifdef _WIN32
 #include <ws2tcpip.h>
@@ -48,6 +51,50 @@ int closeFd(int fd) {
 
 void setError(std::string* error, const std::string& message) {
     if (error != nullptr) *error = message;
+}
+
+// Lower-case hex removal of separators, so "AA:BB" == "aabb".
+std::string normalizeFingerprint(const std::string& in) {
+    std::string out;
+    out.reserve(in.size());
+    for (const char c : in) {
+        if (c == ':' || c == ' ' || c == '\t' || c == '-') continue;
+        out.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
+    }
+    return out;
+}
+
+// SHA-256 of the certificate DER encoding, lower-case hex (64 chars).
+std::string certFingerprint(const X509* cert) {
+    unsigned char digest[EVP_MAX_MD_SIZE] = {0};
+    unsigned int len = 0;
+    if (X509_digest(cert, EVP_sha256(), digest, &len) != 1) return {};
+    static const char kHex[] = "0123456789abcdef";
+    std::string out;
+    out.reserve(static_cast<size_t>(len) * 2);
+    for (unsigned int i = 0; i < len; ++i) {
+        out.push_back(kHex[digest[i] >> 4]);
+        out.push_back(kHex[digest[i] & 0x0F]);
+    }
+    return out;
+}
+
+// Verify callback: pinning replaces CA trust, so a self-signed leaf passes when
+// its fingerprint matches and fails otherwise. Deeper chain entries are not
+// pinned because these sessions use single self-signed certificates.
+int verifyPinnedPeer(int preverify_ok, X509_STORE_CTX* store) {
+    SSL* ssl = static_cast<SSL*>(
+        X509_STORE_CTX_get_ex_data(store, SSL_get_ex_data_X509_STORE_CTX_idx()));
+    if (ssl == nullptr) return 0;
+    const auto* expected = static_cast<const std::string*>(SSL_get_app_data(ssl));
+    if (expected == nullptr || expected->empty()) return preverify_ok;
+    if (X509_STORE_CTX_get_error_depth(store) != 0) return 1;
+    X509* cert = X509_STORE_CTX_get_current_cert(store);
+    if (cert == nullptr) return 0;
+    const std::string actual = certFingerprint(cert);
+    return (!actual.empty() && normalizeFingerprint(actual) == normalizeFingerprint(*expected))
+               ? 1
+               : 0;
 }
 
 // Generate a throw-away self-signed certificate for the DTLS handshake.
@@ -144,6 +191,11 @@ void DtlsSrtpSession::close() {
     server_ = false;
     key_in_.clear();
     key_out_.clear();
+    peer_fingerprint_.clear();
+}
+
+void DtlsSrtpSession::setPeerFingerprint(std::string sha256_hex) {
+    expected_fingerprint_ = std::move(sha256_hex);
 }
 
 bool DtlsSrtpSession::startServer(int fd, std::string* error) {
@@ -173,7 +225,7 @@ bool DtlsSrtpSession::createContext(std::string* error) {
         return false;
     }
     SSL_CTX_set_min_proto_version(ctx, DTLS1_2_VERSION);
-    SSL_CTX_set_verify(ctx, SSL_VERIFY_NONE, nullptr);
+    // Verification mode is chosen in handshake(), once the pin is known.
     SSL_CTX_set_read_ahead(ctx, 1);
 
     EVP_PKEY* pkey = nullptr;
@@ -185,6 +237,7 @@ bool DtlsSrtpSession::createContext(std::string* error) {
     const bool loaded = SSL_CTX_use_certificate(ctx, cert) == 1 &&
                         SSL_CTX_use_PrivateKey(ctx, pkey) == 1 &&
                         SSL_CTX_check_private_key(ctx) == 1;
+    local_fingerprint_ = certFingerprint(cert);
     X509_free(cert);
     EVP_PKEY_free(pkey);
     if (!loaded) {
@@ -211,6 +264,8 @@ bool DtlsSrtpSession::createContext(std::string* error) {
     }
     BIO_set_mem_eof_return(rbio, -1);
     SSL_set_bio(ssl, rbio, wbio);
+    // The verify callback reads the pin through the SSL app data.
+    SSL_set_app_data(ssl, &expected_fingerprint_);
     if (server_) SSL_set_accept_state(ssl);
 
     ctx_ = ctx;
@@ -289,11 +344,36 @@ bool DtlsSrtpSession::pumpHandshake(int timeout_ms, std::string* error) {
 }
 
 bool DtlsSrtpSession::exportAndInitSrtp(std::string* error) {
+    SSL* ssl = static_cast<SSL*>(ssl_);
+
+    // Re-check the peer certificate here so a matching pin is required before
+    // any SRTP key material is derived, even if the handshake callback were
+    // bypassed (for example by session resumption).
+#if OPENSSL_VERSION_NUMBER >= 0x30000000L
+    X509* peer_cert = SSL_get0_peer_certificate(ssl);
+#else
+    X509* peer_cert = SSL_get_peer_certificate(ssl);
+#endif
+    peer_fingerprint_ = (peer_cert != nullptr) ? certFingerprint(peer_cert) : std::string();
+    if (!expected_fingerprint_.empty()) {
+        if (peer_cert == nullptr) {
+            setError(error, "peer presented no certificate (pin required)");
+            return false;
+        }
+        if (normalizeFingerprint(peer_fingerprint_) !=
+            normalizeFingerprint(expected_fingerprint_)) {
+            setError(error, "peer certificate fingerprint does not match the pin");
+            return false;
+        }
+    }
+#if OPENSSL_VERSION_NUMBER < 0x30000000L
+    if (peer_cert != nullptr) X509_free(peer_cert);
+#endif
+
     if (!ensureSrtpInit()) {
         setError(error, "srtp_init failed");
         return false;
     }
-    SSL* ssl = static_cast<SSL*>(ssl_);
     uint8_t material[kMaterialLen] = {0};
     if (SSL_export_keying_material(ssl, material, sizeof(material), kExporterLabel,
                                    std::strlen(kExporterLabel), nullptr, 0, 0) != 1) {
@@ -354,6 +434,15 @@ bool DtlsSrtpSession::handshake(int timeout_ms, std::string* error) {
     if (!server_ && !peer_set_) {
         setError(error, "client has no peer");
         return false;
+    }
+    SSL* ssl = static_cast<SSL*>(ssl_);
+    if (expected_fingerprint_.empty()) {
+        SSL_set_verify(ssl, SSL_VERIFY_NONE, nullptr);
+    } else {
+        // A pinned peer must present a certificate; mismatches abort the
+        // handshake inside verifyPinnedPeer().
+        SSL_set_verify(ssl, SSL_VERIFY_PEER | SSL_VERIFY_FAIL_IF_NO_PEER_CERT,
+                       &verifyPinnedPeer);
     }
     return pumpHandshake(timeout_ms, error);
 }

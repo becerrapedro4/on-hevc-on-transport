@@ -57,6 +57,19 @@ public:
     bool unprotect(const uint8_t* data, size_t len,
                    std::vector<uint8_t>& out, std::string* error = nullptr);
 
+    // Pin the peer certificate: SHA-256 of its DER encoding as hex (colons,
+    // spaces and hyphens are ignored, case-insensitive). Must be set before
+    // handshake(). When set, the handshake fails unless the peer presents
+    // exactly this certificate, and no SRTP key is exported. Empty = no pin.
+    void setPeerFingerprint(std::string sha256_hex);
+
+    // SHA-256 fingerprint of our own certificate (available after start*()).
+    const std::string& localFingerprint() const { return local_fingerprint_; }
+
+    // SHA-256 fingerprint of the certificate the peer presented (after a
+    // successful handshake; empty when the peer sent none).
+    const std::string& peerFingerprint() const { return peer_fingerprint_; }
+
     bool secure() const { return secure_; }
     bool peer(sockaddr_in* out) const;
     void close();
@@ -81,6 +94,9 @@ private:
     void* srtp_out_ = nullptr;  // srtp_t
     std::vector<uint8_t> key_in_;
     std::vector<uint8_t> key_out_;
+    std::string expected_fingerprint_;  // pinned (hex, normalized lazily)
+    std::string local_fingerprint_;     // our own certificate
+    std::string peer_fingerprint_;      // what the peer actually presented
 };
 
 }  // namespace on
