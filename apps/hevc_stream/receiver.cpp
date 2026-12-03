@@ -51,7 +51,7 @@ void handle_signal(int) { g_stop = true; }
 struct Options {
     int port = 5000;
     int stream_id = 0;  // 0 = accept any stream
-    int frame_timeout_ms = 100;
+    int frame_timeout_ms = 200;
     int stats_ms = 1000;
     int duration_s = 0;
     std::string snapshots_dir;
