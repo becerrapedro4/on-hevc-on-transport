@@ -600,10 +600,12 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
                 static_cast<unsigned long long>(fragments_sent),
                 static_cast<unsigned long long>(frames_skipped),
                 static_cast<unsigned long long>(queue.dropped()));
-            std::printf("[CC] target %s Mbps | skip every %d | loss %s%% | nacks +%llu\n",
-                        on::fmt_double(target_bitrate / 1e6, 2).c_str(), skip_mod,
-                        on::fmt_double(loss * 100.0, 2).c_str(),
-                        static_cast<unsigned long long>(nacks_delta));
+            if (options.congestion_enabled) {
+                std::printf("[CC] target %s Mbps | skip every %d | loss %s%% | nacks +%llu\n",
+                            on::fmt_double(target_bitrate / 1e6, 2).c_str(), skip_mod,
+                            on::fmt_double(loss * 100.0, 2).c_str(),
+                            static_cast<unsigned long long>(nacks_delta));
+            }
             std::fflush(stdout);
             last_stats_ms = stamp;
             last_bytes = bytes_sent;
