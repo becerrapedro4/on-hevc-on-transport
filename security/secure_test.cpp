@@ -234,7 +234,8 @@ int main() {
         closeSocket(client_fd);
         return 4;
     }
-    tampered_datagram.back() ^= 0xFF;
+    // Sent intact on purpose: the server corrupts it once. Flipping a byte here
+    // too would cancel the server's flip and make a valid datagram arrive.
     ::sendto(client_fd, reinterpret_cast<const char*>(tampered_datagram.data()),
              static_cast<int>(tampered_datagram.size()), 0,
              reinterpret_cast<const sockaddr*>(&server_addr), sizeof(server_addr));
