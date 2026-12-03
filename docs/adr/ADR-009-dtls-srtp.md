@@ -1,6 +1,6 @@
 # ADR-009: DTLS-SRTP for Fase 1C media security
 
-- **Status**: Proposed (prototype)
+- **Status**: Accepted (prototype; compiled and tested in CI run `47075011768`)
 - **Date**: 2026-12-03
 
 ## Context
@@ -36,6 +36,11 @@ unprotection. The SRTP sequence number is supplied by the caller.
 in CI and asserts: handshake succeeds, protected data round-trips, a replayed
 datagram is rejected, a tampered datagram is rejected, and `protect()` fails
 before a handshake.
+
+CI run `47075011768` (commit `0c283c8`) prints
+`PASS: DTLS-SRTP handshake, protect/unprotect, replay and tamper rejection`.
+Level reached: **Compilada + Probada localmente/CI**, not validated between real
+devices.
 
 ## Consequences
 
