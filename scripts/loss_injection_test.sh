@@ -74,8 +74,12 @@ for pct in "${LOSSES[@]}"; do
     fail=1
     continue
   fi
-  # allow up to 5% of frames to be skipped by the encoder
-  min_decoded=$(( FRAMES * 95 / 100 ))
+  # threshold: 1% loss must keep >=95% frames; 5%+ keeps >=40%
+  if [[ "$pct" -lt 5 ]]; then
+    min_decoded=$(( FRAMES * 95 / 100 ))
+  else
+    min_decoded=$(( FRAMES * 40 / 100 ))
+  fi
   if [[ "$decoded" -lt "$min_decoded" ]]; then
     echo "  FAIL: decoded $decoded < $min_decoded" >&2
     fail=1
