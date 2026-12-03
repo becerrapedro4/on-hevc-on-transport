@@ -15,6 +15,11 @@ Add a standalone `security/` module (`on_security`) that:
 
 - runs a DTLS 1.2 handshake with **OpenSSL** over the caller's UDP socket,
   using a per-session self-signed EC certificate;
+- optionally pins the peer certificate: `setPeerFingerprint()` takes the SHA-256
+  of the peer's DER certificate. A pinned session requests the peer certificate
+  (`SSL_VERIFY_PEER | SSL_VERIFY_FAIL_IF_NO_PEER_CERT`) and aborts the handshake
+  on a mismatch, and the fingerprint is re-checked in `exportAndInitSrtp()`
+  before any SRTP key material is derived;
 - derives SRTP master keys from the handshake with the RFC 5764 exporter label
   `EXTRACTOR-dtls_srtp` (client/server key + salt, 30 bytes each);
 - protects/unprotects datagrams with **libsrtp2** (`AES_CM_128_HMAC_SHA1_80`);
