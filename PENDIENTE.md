@@ -1,6 +1,6 @@
 # PENDIENTE — estado del repo `on-hevc-on-transport`
 
-Última verificación: commit `dd15d58` en `main` (run CI `46994951981`: jobs Windows y Android verdes).
+Última verificación: commit `e19f9a6` en `main` (run CI `47001298031`: jobs Windows y Android verdes).
 
 ## Subido y verificado (SHA-1 de blob remoto == `git hash-object` local)
 
