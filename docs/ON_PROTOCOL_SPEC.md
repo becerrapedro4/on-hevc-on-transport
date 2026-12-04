@@ -5,7 +5,7 @@ The ON protocol is a hybrid codec + low-latency UDP transport for professional r
 
 ## Packet Format (Binary, Versioned)
 
-Each ON packet begins with a 8-byte header:
+Each ON packet begins with an 18-byte header:
 
 ```
 +---------------+-------------------------------+------------------+
@@ -81,13 +81,13 @@ Each ON packet begins with a 8-byte header:
 ## Fragmentation and Reassembly
 
 ### Fragmentation Threshold
-- Maximum payload per packet: 1200 bytes (MTU-safe for typical Ethernet)
+- Maximum payload per packet: 1190 bytes ON (1180 bytes of encoded data after the 10-byte fragment header; MTU-safe for typical Ethernet) [code: core/include/on_udp.h kChunkSize]
 - Larger frames fragmented across multiple packets
 - Fragment sequence number in lower bits of Type field (0xF000 mask)
 - First fragment has MSB set, subsequent fragments clear
 
 ### Reassembly Rules
-- Reassemble window: 500 ms (discard stale fragments)
+- Reassemble window: 100 ms (discard stale fragments) [code: apps/hevc_stream/receiver.cpp --frame-timeout default]
 - Out-of-order fragments buffered per frame
 - Complete frame only emitted when all fragments received or timeout
 - Partial frames never emitted
