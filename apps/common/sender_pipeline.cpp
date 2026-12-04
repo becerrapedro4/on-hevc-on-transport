@@ -240,9 +240,7 @@ int run_sender(const SenderOptions& options, FrameSource& source, const char* ap
         secure.enable();
         secure.setIdentity(options.cert_file, options.key_file);
         secure.setPeerFingerprint(options.peer_fingerprint);
-        if (!options.srtp_profile.empty()) {
-            secure.setProtectionProfiles({options.srtp_profile});
-        }
+        secure.setProtectionProfiles({options.srtp_profile});
         if (!secure.beginClient(endpoint, options.remote_ip,
                                 static_cast<uint16_t>(options.port), &error)) {
             std::fprintf(stderr, "dtls-srtp: %s\n", error.c_str());

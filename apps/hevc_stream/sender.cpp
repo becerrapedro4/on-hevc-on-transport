@@ -40,7 +40,7 @@ struct Options {
     std::string cert_file;
     std::string key_file;
     bool print_fingerprint = false;
-    std::string srtp_profile;
+    std::string srtp_profile = "SRTP_AES128_CM_SHA1_80";
 };
 
 void print_usage(const char* argv0) {
@@ -72,7 +72,7 @@ void print_usage(const char* argv0) {
         "  --peer-fingerprint <hex>\n"
         "                       SHA-256 pin of the receiver certificate\n"
         "  --srtp-profile <name>\n"
-        "                       SRTP protection profile (e.g. SRTP_AES128_CM_SHA1_80 or SRTP_AEAD_AES_256_GCM; requires --secure)\n"
+        "                       SRTP protection profile (default: SRTP_AES128_CM_SHA1_80; requires --secure)\n"
         "  --cert <pem>         own certificate for the secure session\n"
         "  --key <pem>          own private key for the secure session\n"
         "  --print-fingerprint  print this sender's SHA-256 identity and exit\n"
@@ -163,10 +163,6 @@ bool parse_args(int argc, char** argv, Options& opt) {
     }
     if (!opt.cert_file.empty() != !opt.key_file.empty()) {
         std::fprintf(stderr, "--cert and --key must be given together\n");
-        return false;
-    }
-    if (opt.secure && opt.srtp_profile.empty()) {
-        std::fprintf(stderr, "--secure requires --srtp-profile\n");
         return false;
     }
     return true;
