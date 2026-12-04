@@ -68,7 +68,6 @@ struct Options {
     std::string key_file;
     bool print_fingerprint = false;
     std::string srtp_profile;
-    std::string remote_ip;
 };
 
 void print_usage(const char* argv0) {
@@ -451,7 +450,6 @@ int main(int argc, char** argv) {
     std::printf("  Peer FP:   %s\n", opt.peer_fingerprint.empty() ? "(none)" : opt.peer_fingerprint.c_str());
     std::printf("  SRTP Prof: %s\n", opt.srtp_profile.empty() ? "(none)" : opt.srtp_profile.c_str());
     std::printf("  Port:      %d\n", opt.port);
-    std::printf("  Remote:    %s\n", opt.remote_ip.empty() ? "(none)" : opt.remote_ip.c_str());
     std::printf("\n");
     std::printf("  Press any key to continue...\n");
     std::printf("========================================\n\n");
