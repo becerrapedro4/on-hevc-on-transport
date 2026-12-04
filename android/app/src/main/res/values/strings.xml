@@ -1,16 +1,6 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ON Mobile</string>
-    <string name="subtitle">Screen + system audio over ON (HEVC / Opus, UDP)</string>
-    <string name="mode_sender">Sender</string>
-    <string name="mode_receiver">Receiver</string>
-    <string name="hint_ip">IPv4 o broadcast 255.255.255.255</string>
-    <string name="hint_port">Puerto</string>
-    <string name="profile">Perfil</string>
-    <string name="start">Iniciar</string>
     <string name="stop">Detener</string>
-    <string name="idle">Listo</string>
     <string name="capture_channel">Captura ON</string>
     <string name="capture_channel_description">Estado del envío de pantalla y audio</string>
-    <string name="receiver_hint">Escuchando ON en UDP %2$d\nIP de este teléfono: %1$s\nEn la PC: on_hevc_sender.exe --remote %1$s --port %2$d</string>
 </resources>

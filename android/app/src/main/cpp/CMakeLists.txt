@@ -1,25 +1,30 @@
-cmake_minimum_required(VERSION 3.22)
-project(onopus C CXX)
+cmake_minimum_required(VERSION 3.22.1)
+project(on_app CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# Only the static Opus codec library is needed; tests and programs are skipped.
-set(OPUS_BUILD_SHARED_LIBRARY OFF CACHE BOOL "" FORCE)
-set(OPUS_BUILD_TESTING OFF CACHE BOOL "" FORCE)
-set(OPUS_BUILD_PROGRAMS OFF CACHE BOOL "" FORCE)
-set(OPUS_INSTALL_PKG_CONFIG_MODULE OFF CACHE BOOL "" FORCE)
-set(OPUS_INSTALL_CMAKE_CONFIG_MODULE OFF CACHE BOOL "" FORCE)
+# Codec VMX (MIT, de Open Media Transport). En arm64 usa el camino NEON; -DARM64
+# es lo que selecciona ese backend (sin él el codec compila y devuelve negro).
+add_library(vmx SHARED
+        vmx/vmxcodec.cpp
+        vmx/vmxcodec_arm.cpp)
 
-add_subdirectory(opus EXCLUDE_FROM_ALL)
+target_include_directories(vmx PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vmx)
+target_compile_options(vmx PRIVATE
+        -O3
+        -fPIC
+        -DARM64
+        -DANDROID
+        -fms-extensions
+        -fdeclspec
+        -Wno-macro-redefined)
 
-# Opus is performance-critical; keep it optimized even in Debug builds (the
-# NDK default for Debug is -O0, which makes the codec very slow).
-target_compile_options(opus PRIVATE $<$<CONFIG:Debug>:-O2>)
+add_library(on_app SHARED on_bridge.cpp)
 
-add_library(onopus SHARED opus_jni.cpp)
-target_link_libraries(onopus PRIVATE opus)
+target_include_directories(on_app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vmx)
+target_compile_options(on_app PRIVATE -fms-extensions -fdeclspec)
 
-# The vendored Opus build defines OPUS_BUILD itself; make sure the JNI wrapper
-# sees the same headers/configuration.
-target_compile_definitions(onopus PRIVATE OPUS_BUILD)
+find_library(log_lib log)
+
+target_link_libraries(on_app vmx ${log_lib})
