@@ -92,6 +92,7 @@ struct SenderOptions {
     std::string peer_fingerprint;
     std::string cert_file;
     std::string key_file;
+    std::string srtp_profile;
 };
 
 // Runs capture -> HEVC encode -> ON fragmentation -> UDP until the source ends,

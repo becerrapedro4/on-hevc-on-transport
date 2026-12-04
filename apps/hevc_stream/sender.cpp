@@ -40,6 +40,7 @@ struct Options {
     std::string cert_file;
     std::string key_file;
     bool print_fingerprint = false;
+    std::string srtp_profile;
 };
 
 void print_usage(const char* argv0) {
@@ -70,6 +71,8 @@ void print_usage(const char* argv0) {
         "                       unicast --remote)\n"
         "  --peer-fingerprint <hex>\n"
         "                       SHA-256 pin of the receiver certificate\n"
+        "  --srtp-profile <name>\n"
+        "                       SRTP protection profile (e.g. SRTP_AES128_CM_SHA1_80 or SRTP_AEAD_AES_256_GCM; requires --secure)\n"
         "  --cert <pem>         own certificate for the secure session\n"
         "  --key <pem>          own private key for the secure session\n"
         "  --print-fingerprint  print this sender's SHA-256 identity and exit\n"
@@ -132,6 +135,8 @@ bool parse_args(int argc, char** argv, Options& opt) {
             const char* v = next("--cert"); if (!v) return false; opt.cert_file = v;
         } else if (arg == "--key") {
             const char* v = next("--key"); if (!v) return false; opt.key_file = v;
+        } else if (arg == "--srtp-profile") {
+            const char* v = next("--srtp-profile"); if (!v) return false; opt.srtp_profile = v;
         } else if (arg == "--print-fingerprint") {
             opt.print_fingerprint = true;
         } else {
@@ -158,6 +163,10 @@ bool parse_args(int argc, char** argv, Options& opt) {
     }
     if (!opt.cert_file.empty() != !opt.key_file.empty()) {
         std::fprintf(stderr, "--cert and --key must be given together\n");
+        return false;
+    }
+    if (opt.secure && opt.srtp_profile.empty()) {
+        std::fprintf(stderr, "--secure requires --srtp-profile\n");
         return false;
     }
     return true;
@@ -202,6 +211,7 @@ int main(int argc, char** argv) {
     sender.peer_fingerprint = opt.peer_fingerprint;
     sender.cert_file = opt.cert_file;
     sender.key_file = opt.key_file;
+    sender.srtp_profile = opt.srtp_profile;
 
     if (!opt.camera.empty()) {
         on::CaptureFrameSource source("camera:" + opt.camera, opt.width, opt.height, opt.fps);

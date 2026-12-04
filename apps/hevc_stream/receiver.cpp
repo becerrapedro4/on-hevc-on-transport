@@ -67,6 +67,8 @@ struct Options {
     std::string cert_file;
     std::string key_file;
     bool print_fingerprint = false;
+    std::string srtp_profile;
+    std::string remote_ip;
 };
 
 void print_usage(const char* argv0) {
@@ -87,6 +89,8 @@ void print_usage(const char* argv0) {
         "  --secure               protect the media path with DTLS-SRTP\n"
         "  --peer-fingerprint <hex>\n"
         "                         SHA-256 pin of the sender certificate\n"
+        "  --srtp-profile <name>\n"
+        "                       SRTP protection profile (e.g. SRTP_AES128_CM_SHA1_80 or SRTP_AEAD_AES_256_GCM; requires --secure)\n"
         "  --cert <pem>           own certificate for the secure session\n"
         "  --key <pem>            own private key for the secure session\n"
         "  --print-fingerprint    print this receiver's SHA-256 identity and exit\n"
@@ -141,6 +145,8 @@ bool parse_args(int argc, char** argv, Options& opt) {
             const char* v = next("--cert"); if (!v) return false; opt.cert_file = v;
         } else if (arg == "--key") {
             const char* v = next("--key"); if (!v) return false; opt.key_file = v;
+        } else if (arg == "--srtp-profile") {
+            const char* v = next("--srtp-profile"); if (!v) return false; opt.srtp_profile = v;
         } else if (arg == "--print-fingerprint") {
             opt.print_fingerprint = true;
         } else {
@@ -150,6 +156,10 @@ bool parse_args(int argc, char** argv, Options& opt) {
     }
     if (opt.secure && opt.peer_fingerprint.empty()) {
         std::fprintf(stderr, "--secure requires --peer-fingerprint\n");
+        return false;
+    }
+    if (opt.secure && opt.srtp_profile.empty()) {
+        std::fprintf(stderr, "--secure requires --srtp-profile\n");
         return false;
     }
     if (!opt.cert_file.empty() != !opt.key_file.empty()) {
@@ -409,6 +419,9 @@ int main(int argc, char** argv) {
         secure.enable();
         secure.setIdentity(opt.cert_file, opt.key_file);
         secure.setPeerFingerprint(opt.peer_fingerprint);
+        if (!opt.srtp_profile.empty()) {
+            secure.setProtectionProfiles({opt.srtp_profile});
+        }
         if (!secure.beginServer(endpoint, &error)) {
             std::fprintf(stderr, "dtls-srtp: %s\n", error.c_str());
             return 1;
@@ -426,6 +439,24 @@ int main(int argc, char** argv) {
                     secure.peerFingerprint().c_str());
         std::fflush(stdout);
     }
+
+    // === Setup display (mirrors Android app UI) ===
+    // Display configuration before starting the media loop
+    std::printf("\n");
+    std::printf("========================================\n");
+    std::printf("       ON HEVC RECEIVER SETUP\n");
+    std::printf("========================================\n");
+    std::printf("\n");
+    std::printf("  Mode:      %s\n", opt.secure ? "Secure (DTLS-SRTP)" : "Insecure (plain ON)");
+    std::printf("  Peer FP:   %s\n", opt.peer_fingerprint.empty() ? "(none)" : opt.peer_fingerprint.c_str());
+    std::printf("  SRTP Prof: %s\n", opt.srtp_profile.empty() ? "(none)" : opt.srtp_profile.c_str());
+    std::printf("  Port:      %d\n", opt.port);
+    std::printf("  Remote:    %s\n", opt.remote_ip.empty() ? "(none)" : opt.remote_ip.c_str());
+    std::printf("\n");
+    std::printf("  Press any key to continue...\n");
+    std::printf("========================================\n\n");
+    // Wait for user acknowledgment before starting
+    { std::string dummy; std::getline(std::cin, dummy); }
 
     ON::Codec::CodecConfig codec_config;
     codec_config.type = ON::Codec::CodecType::HEVC;

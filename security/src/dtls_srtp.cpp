@@ -42,10 +42,25 @@ struct ProfileEntry {
     srtp_err_status_t (*set_policy)(srtp_crypto_policy_t*);
 };
 
+// libsrtp2 exposes some of these policy setters as function-like macros, so
+// each profile gets a real function it can point at.
+srtp_err_status_t policyCm128(srtp_crypto_policy_t* p) {
+    srtp_crypto_policy_set_aes_cm_128_hmac_sha1_80(p);
+    return srtp_err_status_ok;
+}
+srtp_err_status_t policyGcm128(srtp_crypto_policy_t* p) {
+    srtp_crypto_policy_set_aes_gcm_128_16_auth(p);
+    return srtp_err_status_ok;
+}
+srtp_err_status_t policyGcm256(srtp_crypto_policy_t* p) {
+    srtp_crypto_policy_set_aes_gcm_256_16_auth(p);
+    return srtp_err_status_ok;
+}
+
 const ProfileEntry kProfiles[] = {
-    {"SRTP_AES128_CM_SHA1_80", 16, 14, &srtp_crypto_policy_set_aes_cm_128_hmac_sha1_80},
-    {"SRTP_AEAD_AES_128_GCM", 16, 12, &srtp_crypto_policy_set_aes_gcm_128_16_icv},
-    {"SRTP_AEAD_AES_256_GCM", 32, 12, &srtp_crypto_policy_set_aes_gcm_256_16_icv},
+    {"SRTP_AES128_CM_SHA1_80", 16, 14, &policyCm128},
+    {"SRTP_AEAD_AES_128_GCM", 16, 12, &policyGcm128},
+    {"SRTP_AEAD_AES_256_GCM", 32, 12, &policyGcm256},
 };
 
 const ProfileEntry* findProfile(const std::string& name) {
